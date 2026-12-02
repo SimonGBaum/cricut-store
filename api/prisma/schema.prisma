@@ -1,0 +1,85 @@
+// The database tables (called "models" here). Prisma reads this file to
+// create migrations (`npm run db:migrate`) and to generate the client code
+// in src/generated/prisma, which src/db.js imports.
+
+generator client {
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  moduleFormat        = "esm"
+  importFileExtension = "ts"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+model User {
+  id           Int      @id @default(autoincrement())
+  email        String   @unique
+  passwordHash String
+  firstName    String
+  lastName     String
+  phone        String?
+  street       String?
+  city         String?
+  state        String?
+  zip          String?
+  // "customer" or "admin". A plain string, not an enum, so it's easy to change.
+  role         String   @default("customer")
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  orders Order[]
+}
+
+model Product {
+  id                    Int      @id @default(autoincrement())
+  name                  String
+  description           String
+  // Money is stored as whole cents ($24.99 = 2499) to avoid rounding errors.
+  priceCents            Int
+  imageUrl              String
+  category              String
+  // Hide a product without deleting it (old orders still point to it).
+  isActive              Boolean  @default(true)
+  allowsPersonalization Boolean  @default(false)
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+
+  orderItems OrderItem[]
+}
+
+model Order {
+  id             Int      @id @default(autoincrement())
+  userId         Int
+  user           User     @relation(fields: [userId], references: [id])
+  // "Received", "In Progress", "Ready", "Shipped", "Picked Up", "Cancelled"
+  status         String   @default("Received")
+  totalCents     Int
+  // "ship" or "pickup"
+  deliveryMethod String
+  // A copy of the address at order time, so later profile edits don't change old orders.
+  shipName       String?
+  shipStreet     String?
+  shipCity       String?
+  shipState      String?
+  shipZip        String?
+  customerNotes  String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  items OrderItem[]
+}
+
+model OrderItem {
+  id              Int     @id @default(autoincrement())
+  orderId         Int
+  order           Order   @relation(fields: [orderId], references: [id])
+  productId       Int
+  product         Product @relation(fields: [productId], references: [id])
+  // Copies of the name and price at order time, so price changes don't rewrite history.
+  productName     String
+  priceCents      Int
+  quantity        Int
+  personalization String?
+}

@@ -1,0 +1,17 @@
+# .gitignore: files git should never track.
+# Secrets (.env), generated code, databases, and build output stay local.
+
+node_modules/
+.env
+*.db
+*.db-journal
+web/dist/
+api/uploads/
+api/src/generated/
+
+# OS / editor junk
+.DS_Store
+Thumbs.db
+*.log
+.vscode/
+.idea/

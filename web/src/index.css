@@ -1,0 +1,10 @@
+/*
+  Global styles. Imported once by main.jsx.
+  The first line pulls in Tailwind; everything else should be Tailwind classes in components.
+*/
+
+@import "tailwindcss";
+
+body {
+  @apply bg-stone-50 text-stone-800;
+}

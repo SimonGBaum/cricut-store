@@ -1,0 +1,20 @@
+{
+  "name": "cricut-shop",
+  "private": true,
+  "description": "Root of the npm workspaces monorepo. Scripts here run the web and api workspaces.",
+  "workspaces": [
+    "web",
+    "api"
+  ],
+  "scripts": {
+    "dev": "concurrently --names api,web --prefix-colors blue,magenta \"npm run dev --workspace api\" \"npm run dev --workspace web\"",
+    "build": "npm run build --workspace web",
+    "start": "npm run start --workspace api",
+    "db:migrate": "npm run db:migrate --workspace api",
+    "db:seed": "npm run db:seed --workspace api",
+    "db:studio": "npm run db:studio --workspace api"
+  },
+  "devDependencies": {
+    "concurrently": "^10.1.0"
+  }
+}

@@ -1,0 +1,725 @@
+# [Shop Name] — Cricut Craft Shop
+
+A small online shop for handmade Cricut products (tumblers, shirts, decals, signs, gifts). Customers can browse items, search, create an account, add items to a cart, and place orders.
+
+> **Status:** Planning. This README is the blueprint. Claude Code should build **only the Phase 0 scaffold** described below. Everything else is built by hand, one GitHub issue at a time.
+
+---
+
+## Table of Contents
+
+1. [How to Use This README](#1-how-to-use-this-readme)
+2. [Guiding Principle: Boring Is Best](#2-guiding-principle-boring-is-best)
+3. [Do We Need a Backend or Database?](#3-do-we-need-a-backend-or-database)
+4. [Tech Stack](#4-tech-stack)
+5. [Folder Structure](#5-folder-structure)
+6. [How the Pieces Talk to Each Other](#6-how-the-pieces-talk-to-each-other)
+7. [Data Model (Planned)](#7-data-model-planned)
+8. [Product Images](#8-product-images)
+9. [Pages and Navigation](#9-pages-and-navigation)
+10. [API Endpoints (Planned)](#10-api-endpoints-planned)
+11. [Authentication Options (Decide Later)](#11-authentication-options-decide-later)
+12. [Checkout Options (Decide Later)](#12-checkout-options-decide-later)
+13. [Phase 0: Scaffold Instructions for Claude Code](#13-phase-0-scaffold-instructions-for-claude-code)
+14. [Roadmap for GitHub Projects](#14-roadmap-for-github-projects)
+15. [Feature Brainstorm](#15-feature-brainstorm)
+16. [Brainstorming Session Script](#16-brainstorming-session-script)
+17. ["Advanced" Things Explained](#17-advanced-things-explained)
+18. [Open Questions](#18-open-questions)
+
+---
+
+## 1. How to Use This README
+
+**For me (the developer):**
+1. Create an empty GitHub repo and clone it.
+2. Put this README in the repo root.
+3. Ask Claude Code: *"Read README.md and build the Phase 0 scaffold in section 13, including the 'Explain the scaffold' step. Do not build anything beyond Phase 0."*
+4. Read `docs/SCAFFOLD-GUIDE.md` to learn how the pieces fit together.
+5. Run it, check the acceptance criteria, commit, push.
+6. Create a GitHub Project (board view) and turn each checkbox in [section 14](#14-roadmap-for-github-projects) into an issue.
+7. Build the features myself, one issue at a time.
+
+**For Claude Code:**
+- Build only what section 13 asks for. Leave everything else as placeholder pages or `// TODO` comments that point to the roadmap.
+- Follow the rules in section 2. If you think something outside those rules is truly needed, **stop and ask**, and explain what it is and why.
+- Don't use TypeScript, and don't add libraries that aren't on the approved list.
+
+---
+
+## 2. Guiding Principle: Boring Is Best
+
+The code should be easy to read for someone still learning. When in doubt, choose the plain, obvious option.
+
+**Rules**
+
+- **JavaScript only** (`.js` / `.jsx`). No TypeScript.
+- **React basics only:** function components, `useState`, `useEffect`, `useContext`. No Redux, Zustand, React Query, or form libraries.
+- **Plain `fetch`** for API calls, wrapped in one small helper file (`web/src/api.js`).
+- **Plain controlled inputs** for forms.
+- **Express routes talk straight to Prisma.** No service layers, repositories, controllers-vs-services split, or dependency injection.
+- **One way to do each thing.** Use the same patterns everywhere.
+- **Small files with clear names.** One component per file. One route file per resource.
+- **Comments explain *why*, not *what*.**
+- **No premature abstractions.** Copy-paste twice before making a helper.
+- **Consistent errors:** API errors always return JSON shaped like `{ "error": "Human-readable message" }` with a sensible HTTP status code.
+- **Ask before adding a dependency.** If a new package is needed, explain what it does, why plain code won't do, and what the simpler alternative would be.
+
+**Approved dependencies**
+
+| Where | Packages | Why |
+|---|---|---|
+| root | `concurrently` (dev) | Runs the web and API dev servers with one command |
+| web | `react`, `react-dom`, `react-router`, `vite`, `@vitejs/plugin-react`, `tailwindcss`, `@tailwindcss/vite` | UI, routing, build tool, styling |
+| api | `express`, `prisma`, `@prisma/client`, plus the SQLite driver adapter the current Prisma version requires, `dotenv` (only if Prisma's setup needs it) | Server, database |
+| api (later phases) | `bcryptjs`, `express-session`, `multer` | Password hashing, login sessions, image uploads (explained in section 17) |
+
+---
+
+## 3. Do We Need a Backend or Database?
+
+**Short answer: yes, a small one. But it doesn't need any *external* database or service.**
+
+**Why a frontend-only app won't work:**
+- **Login and user profiles** have to be checked somewhere the user can't tamper with. In a frontend-only app, "login" is just a flag in the browser that anyone can fake, and passwords would have nowhere safe to live.
+- **Accounts must work across devices.** If a customer signs up on a phone and later logs in on a laptop, the account has to be stored somewhere other than one browser.
+- **Orders have to reach her.** When a customer checks out, the order needs to be saved where she can see it.
+
+**Why this stays simple:**
+- **SQLite is just a file** (`api/prisma/dev.db`). There's no database server to install, no cloud database account, and nothing to pay for. It lives next to the code.
+- **The Express API is one small Node app.** In production it can also serve the built React site, so the whole shop is **one app, one server, one deploy**.
+
+**What *can* stay in the browser (no backend needed):**
+- The **cart**, kept in React state and saved to `localStorage`, until checkout.
+- **Search**, done by filtering the product list in the browser. A small shop will have tens or hundreds of products, not thousands.
+
+**If you ever want zero backend:** the only real option is to drop login, profiles, and online orders, and make a static catalog site with a "contact me to order" form that uses an outside form service. That doesn't match the features listed here, so it isn't the plan.
+
+---
+
+## 4. Tech Stack
+
+| Layer | Choice | Notes |
+|---|---|---|
+| Runtime | Node.js (current LTS, pinned in `.nvmrc`) | |
+| Monorepo | npm workspaces | Two workspaces: `web` and `api` |
+| Frontend | React + Vite | JavaScript template |
+| Routing | React Router, **library mode** (`BrowserRouter` + `Routes`) | Don't use React Router's "framework mode" |
+| Styling | Tailwind CSS via the official Vite plugin | Utility classes only; no extra config unless needed |
+| Backend | Express (current major version) | ES modules (`"type": "module"`) |
+| Database | SQLite through Prisma ORM | Single file, no server |
+| Dev server restarts (API) | `node --watch` | Built into Node, so no `nodemon` |
+| DB viewer | Prisma Studio (`npm run db:studio`) | Free GUI to see and edit data, handy for her |
+
+> **Note for Claude Code:** Prisma's setup steps changed in recent major versions (config file, where the generated client lives, SQLite driver adapters). Follow the **official Prisma SQLite quickstart for whatever version gets installed**, not older tutorials.
+
+---
+
+## 5. Folder Structure
+
+```
+cricut-shop/
+├── package.json              # npm workspaces root + scripts that run everything
+├── .gitignore
+├── .nvmrc                    # Node version
+├── README.md
+├── docs/
+│   └── SCAFFOLD-GUIDE.md     # plain-English walkthrough of the scaffold (written by Claude Code)
+│
+├── api/                      # Express + Prisma + SQLite
+│   ├── package.json
+│   ├── .env.example          # copy to .env (DATABASE_URL, PORT, SESSION_SECRET)
+│   ├── prisma/
+│   │   ├── schema.prisma     # database tables
+│   │   ├── seed.js           # sample products for development
+│   │   └── migrations/       # created by Prisma, committed to git
+│   ├── uploads/              # (later) admin-uploaded images, gitignored
+│   └── src/
+│       ├── server.js         # starts the server (app.listen)
+│       ├── app.js            # creates the Express app, mounts routes
+│       ├── db.js             # one shared Prisma client
+│       ├── routes/
+│       │   ├── health.js     # GET /api/health
+│       │   ├── products.js   # product routes
+│       │   ├── auth.js       # (later) register/login/logout/me
+│       │   ├── users.js      # (later) profile
+│       │   ├── orders.js     # (later) checkout + order history
+│       │   └── admin.js      # (later) her admin tools
+│       └── middleware/
+│           ├── requireLogin.js   # (later)
+│           └── requireAdmin.js   # (later)
+│
+└── web/                      # React + Vite + Tailwind
+    ├── package.json
+    ├── index.html
+    ├── vite.config.js        # React + Tailwind plugins, /api proxy
+    ├── public/
+    │   └── images/
+    │       └── products/     # product photos (MVP)
+    └── src/
+        ├── main.jsx          # entry point
+        ├── App.jsx           # all routes in one place
+        ├── index.css         # Tailwind import + a few base styles
+        ├── api.js            # tiny fetch helper (JSON in/out, cookies included)
+        ├── context/
+        │   ├── AuthContext.jsx   # current user (stub in Phase 0)
+        │   └── CartContext.jsx   # cart items (stub in Phase 0)
+        ├── components/
+        │   ├── Layout.jsx        # NavBar + <Outlet /> + Footer
+        │   ├── NavBar.jsx
+        │   ├── SearchBar.jsx
+        │   ├── ProductCard.jsx
+        │   └── Footer.jsx
+        └── pages/
+            ├── HomePage.jsx
+            ├── ProductPage.jsx
+            ├── SearchPage.jsx
+            ├── LoginPage.jsx
+            ├── RegisterPage.jsx
+            ├── ProfilePage.jsx
+            ├── CartPage.jsx
+            ├── CheckoutPage.jsx
+            ├── OrderConfirmationPage.jsx
+            ├── AboutPage.jsx
+            └── NotFoundPage.jsx
+```
+
+---
+
+## 6. How the Pieces Talk to Each Other
+
+```
+Development:
+  Browser ──► Vite dev server (localhost:5173)
+                 │  any request starting with /api is proxied ─►  Express (localhost:3001) ──► SQLite file
+
+Production:
+  Browser ──► Express (one server)
+                 ├── /api/*   → API routes ──► SQLite file
+                 └── /*       → built React files from web/dist
+```
+
+- The **Vite proxy** makes the browser think the web app and the API are the same site. That means **no CORS setup** and cookies just work.
+- In production, Express serves `web/dist`. **One app to deploy.**
+
+**Root scripts (planned):**
+
+| Command | What it does |
+|---|---|
+| `npm install` | Installs everything for both workspaces |
+| `npm run dev` | Starts API + web together (via `concurrently`) |
+| `npm run build` | Builds the React app into `web/dist` |
+| `npm start` | Runs the API in production mode (also serves `web/dist`) |
+| `npm run db:migrate` | Applies database changes (Prisma migrate) |
+| `npm run db:seed` | Loads sample products |
+| `npm run db:studio` | Opens Prisma Studio to view and edit data |
+
+---
+
+## 7. Data Model (Planned)
+
+Keep it to **four tables** for the MVP. Use plain strings instead of enums for statuses and roles; it's easy to understand and easy to change.
+
+**User**
+| Field | Type | Notes |
+|---|---|---|
+| id | Int | auto-increment |
+| email | String | unique |
+| passwordHash | String | never store the real password (section 17) |
+| firstName, lastName | String | |
+| phone | String? | optional |
+| street, city, state, zip | String? | optional, used to pre-fill checkout |
+| role | String | `"customer"` or `"admin"`, default `"customer"` |
+| createdAt, updatedAt | DateTime | |
+
+**Product**
+| Field | Type | Notes |
+|---|---|---|
+| id | Int | |
+| name | String | |
+| description | String | |
+| priceCents | Int | **store money as whole cents**, e.g. $24.99 = `2499` (section 17) |
+| imageUrl | String | e.g. `/images/products/teacher-tumbler.jpg` |
+| category | String | e.g. `"Tumblers"`, `"Shirts"`, `"Decals"` |
+| isActive | Boolean | hide items without deleting them |
+| allowsPersonalization | Boolean | shows a "personalization notes" box |
+| createdAt, updatedAt | DateTime | |
+
+**Order**
+| Field | Type | Notes |
+|---|---|---|
+| id | Int | |
+| userId | Int | belongs to a User |
+| status | String | `"Received"`, `"In Progress"`, `"Ready"`, `"Shipped"`, `"Picked Up"`, `"Cancelled"` |
+| totalCents | Int | |
+| deliveryMethod | String | `"ship"` or `"pickup"` |
+| shipName, shipStreet, shipCity, shipState, shipZip | String? | a copy taken at order time |
+| customerNotes | String? | |
+| createdAt, updatedAt | DateTime | |
+
+**OrderItem**
+| Field | Type | Notes |
+|---|---|---|
+| id | Int | |
+| orderId | Int | belongs to an Order |
+| productId | Int | belongs to a Product |
+| productName | String | copy of the name at order time |
+| priceCents | Int | copy of the price at order time |
+| quantity | Int | |
+| personalization | String? | e.g. "Name: Emma, Font: script, Color: pink" |
+
+> **Why copy name, price, and address into orders?** If she changes a product's price next month, old orders should still show what the customer actually paid. That's normal practice for order records, not over-engineering.
+
+**Later (only if needed):** `ProductImage` (multiple photos per product), `Favorite` (wishlist), `Review`.
+
+---
+
+## 8. Product Images
+
+**MVP (simplest):**
+- Photos live in `web/public/images/products/` and are committed to git.
+- Each product row stores the image path in `imageUrl`.
+- Products are added through `prisma/seed.js` or Prisma Studio.
+- **Every image gets `alt` text** (use the product name).
+- Resize photos before adding them (around 1200px on the long side, JPG or WebP) so pages load fast.
+
+**Later (when she wants to add products herself):**
+- An admin page with an upload form. Express uses `multer` to save files into `api/uploads/`, and Express serves that folder at `/uploads`.
+- `imageUrl` then looks like `/uploads/abc123.jpg`.
+- The uploads folder must live on the server's **persistent disk** and be **backed up** along with the SQLite file.
+
+---
+
+## 9. Pages and Navigation
+
+**NavBar** (visible on every page, through `Layout.jsx`):
+
+| Item | Behavior |
+|---|---|
+| Logo / shop name | → `/` |
+| Home | → `/` |
+| About | → `/about` |
+| Search box | on submit → `/search?q=...` |
+| Cart | → `/cart`, shows item count badge |
+| Checkout | → `/checkout` (sends to login if signed out) |
+| Profile | → `/profile`, only when logged in |
+| Login | → `/login`, only when logged **out** |
+| Logout | a **button**, not a page. Calls the API, clears user, goes home. Only when logged in |
+
+On small screens the nav collapses into a simple "Menu" toggle button (a `useState` boolean, nothing fancier).
+
+**Routes** (all defined in `App.jsx`):
+
+| Path | Page | Login required? |
+|---|---|---|
+| `/` | HomePage: featured + all products grid | No |
+| `/products/:id` | ProductPage: photo, description, price, add to cart | No |
+| `/search?q=` | SearchPage: filtered product grid | No |
+| `/login` | LoginPage | No |
+| `/register` | RegisterPage | No |
+| `/profile` | ProfilePage: view and edit info, order history | **Yes** |
+| `/cart` | CartPage | No |
+| `/checkout` | CheckoutPage | **Yes** |
+| `/orders/:id` | OrderConfirmationPage | **Yes** |
+| `/about` | AboutPage: her story, process, contact | No |
+| `*` | NotFoundPage | No |
+| `/admin/*` | (later) her product and order tools | **Admin only** |
+
+---
+
+## 10. API Endpoints (Planned)
+
+All routes start with `/api`. All responses are JSON.
+
+| Method | Path | Purpose | Phase |
+|---|---|---|---|
+| GET | `/api/health` | `{ ok: true }`, proves the API runs | **0** |
+| GET | `/api/products` | All active products | **0** |
+| GET | `/api/products/:id` | One product | **0** |
+| POST | `/api/auth/register` | Create account | 2 |
+| POST | `/api/auth/login` | Log in | 2 |
+| POST | `/api/auth/logout` | Log out | 2 |
+| GET | `/api/auth/me` | Who is logged in (or `null`) | 2 |
+| GET | `/api/users/me` | My profile | 3 |
+| PUT | `/api/users/me` | Update my profile | 3 |
+| PUT | `/api/users/me/password` | Change my password | 3 |
+| POST | `/api/orders` | Place an order from cart contents | 5 |
+| GET | `/api/orders` | My orders | 5 |
+| GET | `/api/orders/:id` | One of my orders | 5 |
+| POST | `/api/admin/products` | Add a product | 6 |
+| PUT | `/api/admin/products/:id` | Edit or hide a product | 6 |
+| POST | `/api/admin/uploads` | Upload a product image | 6 |
+| GET | `/api/admin/orders` | All orders | 6 |
+| PUT | `/api/admin/orders/:id/status` | Change order status | 6 |
+
+> **Important rule for orders:** the server **looks up prices from the database** when an order is placed. It never trusts prices sent from the browser, because anyone can edit those.
+
+---
+
+## 11. Authentication Options (Decide Later)
+
+Phase 0 only includes **stubs** (an empty `AuthContext`, placeholder Login/Register pages). Choose an approach before Phase 2.
+
+| Option | How it works | Verdict |
+|---|---|---|
+| **A. Cookie sessions** (`express-session` + `bcryptjs`) | Server remembers who's logged in; browser holds a session cookie it can't read from JavaScript | ✅ **Recommended.** The most boring option, logout is trivial, and it fits the single-server setup |
+| B. JWT (JSON Web Tokens) | Server gives the browser a signed token | ⚠️ Popular in tutorials, but logout and "kick this user out" are harder. Not needed for one small server |
+| C. Hosted login (Auth0, Clerk, Firebase Auth, etc.) | An outside company handles login | ❌ Adds an external service and account, which goes against the "no external" goal |
+
+**If Option A is chosen, notes for later:**
+- Passwords are hashed with `bcryptjs` before saving (section 17).
+- Cookie settings: `httpOnly: true`, `sameSite: "lax"`, `secure: true` in production.
+- The default session storage (in memory) forgets everyone when the server restarts. That's fine for development; before launch, store sessions in SQLite (small package or a simple `Session` table).
+- "Forgot password" needs email sending, so it's a later feature. Early on, she can reset a password by hand in Prisma Studio.
+
+---
+
+## 12. Checkout Options (Decide Later)
+
+| Option | How it works | Verdict |
+|---|---|---|
+| **A. Order request (no online payment)** | Customer places the order; it's saved with status `Received`; she confirms details and sends an invoice (PayPal, Venmo, Square, cash at pickup) | ✅ **Recommended for launch.** Zero payment code, and it fits custom work where details often need a conversation |
+| B. Stripe Checkout (hosted payment page) | App sends cart to Stripe, customer pays on Stripe's page, Stripe tells the app it was paid | ⚠️ A good *next* step. Adds an outside account and a "webhook" (section 17). **Never** build your own card form |
+| C. Shopify, Etsy, or similar | Not a custom app at all | ❌ Out of scope for this project |
+
+Either way, the cart lives in the browser (`localStorage`) until checkout, then becomes an `Order` in the database.
+
+> Sales tax and business rules depend on her state. Worth a quick check with an accountant before taking payments. (I'm not a tax advisor.)
+
+---
+
+## 13. Phase 0: Scaffold Instructions for Claude Code
+
+**Goal:** a running skeleton that proves web → API → database works end to end. **No auth, cart, checkout, or profile logic.**
+
+### Build these
+
+**Root**
+- [ ] `package.json` with `"private": true`, `"workspaces": ["web", "api"]`, and the scripts from section 6
+- [ ] `.gitignore`: `node_modules`, `.env`, `*.db`, `*.db-journal`, `web/dist`, `api/uploads`, OS junk files
+- [ ] `.nvmrc` with the current Node LTS major version
+
+**API (`api/`)**
+- [ ] Express app split into `app.js` (setup + routes) and `server.js` (listen on `PORT`, default `3001`)
+- [ ] `express.json()` middleware
+- [ ] `GET /api/health` → `{ ok: true }`
+- [ ] Prisma with SQLite, using the **current** official setup; `db.js` exports one shared client
+- [ ] `schema.prisma` with all four models from section 7 (creating the tables now saves migrations later)
+- [ ] First migration created and committed
+- [ ] `seed.js` with 4–6 sample products (simple placeholder images in `web/public/images/products/`)
+- [ ] `GET /api/products` (active only) and `GET /api/products/:id` (404 JSON if missing)
+- [ ] A final error handler returning `{ error: "..." }` with status 500
+- [ ] An unknown `/api/*` route returns `{ error: "Not found" }` with 404
+- [ ] In production (`NODE_ENV=production`), serve `../web/dist` and send `index.html` for non-API routes
+- [ ] `.env.example` with `DATABASE_URL`, `PORT`, `SESSION_SECRET` (unused for now)
+- [ ] `dev` script uses `node --watch`
+
+**Web (`web/`)**
+- [ ] Vite React (JavaScript) app
+- [ ] Tailwind via `@tailwindcss/vite`; `index.css` imports Tailwind
+- [ ] `vite.config.js` proxies `/api` → `http://localhost:3001`
+- [ ] `api.js`: small helpers `apiGet(path)` and `apiSend(path, method, body)` that use `fetch`, send and receive JSON, include cookies (`credentials: "include"`), and throw an `Error` with the server's `error` message when a request fails
+- [ ] React Router (library mode) with **every route from section 9** wired to a page
+- [ ] `Layout.jsx` with `NavBar`, an `<Outlet />`, and a simple `Footer`
+- [ ] `NavBar.jsx` with all items from section 9. Login/Profile/Logout visibility reads from `AuthContext`, which returns `user: null` for now. Cart badge reads from `CartContext`, which returns an empty cart for now
+- [ ] `SearchBar.jsx` navigates to `/search?q=...` on submit
+- [ ] `HomePage` fetches `/api/products` and shows a grid of `ProductCard`s, with simple loading and error messages
+- [ ] `ProductPage` fetches one product and shows it (the "Add to cart" button can be disabled with a TODO)
+- [ ] `SearchPage` fetches products and filters by name/description/category in the browser (case-insensitive)
+- [ ] Every other page: a heading plus a one-line `TODO` naming the roadmap phase that builds it
+- [ ] A price helper: `formatPrice(cents)` → `"$24.99"`
+- [ ] Clean, plain Tailwind styling: readable, mobile-friendly, nothing fancy
+
+### Explain the scaffold
+
+After the scaffold works, explain what was built so I can understand it and change it myself. Write for someone still learning: plain words, short sentences, and define any term the first time it appears.
+
+**1. A short header comment at the top of every file you create** (2–4 lines) that says:
+- what the file is for
+- what uses it, or what it uses (e.g., "Imported by App.jsx", "Uses db.js to talk to the database")
+
+**2. A walkthrough file at `docs/SCAFFOLD-GUIDE.md`** with these sections:
+
+- [ ] **The big picture:** a short description and a simple text diagram of how the browser, Vite, Express, Prisma, and the SQLite file connect, in development and in production
+- [ ] **Root files:** what the root `package.json`, npm workspaces, `.gitignore`, and `.nvmrc` do, and what each root script runs
+- [ ] **The API, file by file:** `server.js`, `app.js`, `db.js`, each route file, the error handlers, and `.env` / `.env.example`. For each one: what it does, and when I'd edit it
+- [ ] **The database:** what `schema.prisma` is, what each model and field means, what a migration is, what `seed.js` does, and how to open Prisma Studio
+- [ ] **The web app, file by file:** `main.jsx`, `App.jsx`, `index.css`, `vite.config.js` (including the proxy), `api.js`, both contexts, each component, and each page. For each one: what it does, and when I'd edit it
+- [ ] **Follow one request end to end:** trace what happens, step by step and naming each file it passes through, from opening the home page to the products appearing on screen
+- [ ] **How routing works:** how a URL becomes a page, and how `Layout` keeps the nav bar on every page
+- [ ] **How styling works:** how Tailwind classes work, with one example taken from the scaffold
+- [ ] **Where future features go:** for each roadmap phase in section 14, which files I'll create or change
+- [ ] **Common tasks, step by step:** add a new page, add a new API route, add a field to a database table (edit schema → migrate → use it), add a product, and add a product image
+- [ ] **Troubleshooting:** the likely first-run problems (port already in use, missing `.env`, migration not run, images not showing) and how to fix each one
+- [ ] **Glossary:** short definitions of every technical term used (e.g., workspace, proxy, route, middleware, ORM, migration, seed, component, props, state, context, hook)
+
+**3. A short summary in chat** once you're done: the main parts in a few bullets, and a pointer to `docs/SCAFFOLD-GUIDE.md` for the details.
+
+Keep the explanations about *this* project's actual code, not general tutorials. When you explain a choice, say why it's the boring-is-best option.
+
+### Do **not** build
+- Login, register, logout, sessions, or password logic
+- Cart add/remove logic or checkout
+- Profile editing
+- Admin pages or image uploads
+- Tests, Docker, CI, TypeScript, or extra libraries
+
+### Acceptance criteria
+- [ ] Fresh clone → `npm install` → `cp api/.env.example api/.env` → `npm run db:migrate` → `npm run db:seed` → `npm run dev` works with no errors
+- [ ] `http://localhost:5173` shows the seeded products with images
+- [ ] Clicking a product opens its page
+- [ ] Searching filters products
+- [ ] Every nav link reaches a page, and the nav stays on every page
+- [ ] An unknown URL shows the 404 page
+- [ ] `http://localhost:5173/api/health` returns `{ "ok": true }` (through the proxy)
+- [ ] Claude Code updates this README's "Getting Started" section (below) with the exact working commands
+- [ ] Every created file has a header comment
+- [ ] `docs/SCAFFOLD-GUIDE.md` exists, covers every section listed under "Explain the scaffold," and matches the actual code
+
+### Getting Started
+
+You need **Node.js 24** (see `.nvmrc`; with nvm, run `nvm use`). Run these from the project root:
+
+```bash
+npm install                        # installs web + api packages, and generates the Prisma client
+cp api/.env.example api/.env       # local settings (database file, port)
+npm run db:migrate                 # creates api/prisma/dev.db with all the tables
+npm run db:seed                    # adds the 5 sample products
+npm run dev                        # starts the API (port 3001) and the web app (port 5173)
+```
+
+Then open **http://localhost:5173**. Check the API with http://localhost:5173/api/health, which should show `{"ok":true}`.
+
+**Other commands**
+
+| Command | What it does |
+|---|---|
+| `npm run db:studio` | Opens Prisma Studio in the browser so you can view and edit data |
+| `npm run build` | Builds the React app into `web/dist` |
+| `npm start` | Production mode: one Express server on port 3001 serves the API **and** `web/dist` (run `npm run build` first) |
+
+**Notes**
+- When you change `api/prisma/schema.prisma`, run `npm run db:migrate`. Prisma will ask you to name the change (for example, `add-is-featured`).
+- `npm run db:seed` deletes all products and order items, then re-adds the samples. Don't run it on a real shop's database.
+- Prisma is pinned to version 7.10.1. Its npm `latest` tag currently points to an 8.0 release candidate, so `npm install prisma` without a version would install a pre-release.
+- `npm audit` shows 3 "high" warnings. All three come from one library inside the Prisma command-line tool, which only runs on your machine and is never part of the live site. Don't run `npm audit fix --force`, because it would downgrade Prisma.
+
+Details on how everything fits together: [`docs/SCAFFOLD-GUIDE.md`](docs/SCAFFOLD-GUIDE.md).
+
+---
+
+## 14. Roadmap for GitHub Projects
+
+**Suggested setup**
+- **Board columns:** `Backlog` → `Ready` → `In Progress` → `Done`
+- **Milestones:** one per phase below
+- **Labels:** `frontend`, `backend`, `database`, `design`, `admin`, `bug`, `idea`, `question`
+- **Rule of thumb:** an issue should take one sitting (1–3 hours). If it's bigger, split it.
+- Each checkbox below is meant to become **one issue**.
+
+### Phase 0: Scaffold *(Claude Code)*
+- [ ] Generate the scaffold from section 13
+- [ ] Read `docs/SCAFFOLD-GUIDE.md` and note anything confusing as a `question` issue
+- [ ] Verify acceptance criteria, commit, push
+- [ ] Create the GitHub Project, milestones, and labels
+
+### Phase 1: Product Catalog
+- [ ] Replace placeholder images with real product photos (resized)
+- [ ] Write real product names, descriptions, prices in the seed file
+- [ ] Category filter buttons on the home page
+- [ ] Product page polish: bigger photo, description, "made to order" note
+- [ ] "Featured" section on the home page (add `isFeatured` to Product)
+- [ ] Empty search results message
+- [ ] Loading and error states look consistent everywhere
+
+### Phase 2: Accounts (Login / Logout)
+- [ ] Decide auth approach (section 11) and note the decision in this README
+- [ ] Register endpoint (hash password, reject duplicate email)
+- [ ] Login endpoint
+- [ ] Logout endpoint
+- [ ] `GET /api/auth/me` endpoint
+- [ ] `AuthContext`: load current user on app start, expose `login`, `logout`, `register`
+- [ ] Register page with basic validation messages
+- [ ] Login page
+- [ ] Nav shows Login vs. Profile/Logout correctly
+- [ ] `RequireLogin` wrapper component that redirects to `/login` and comes back afterward
+- [ ] `requireLogin` middleware on the API
+- [ ] Store sessions in SQLite so restarts don't log everyone out
+
+### Phase 3: User Profile
+- [ ] Profile page shows current info
+- [ ] Edit form for name, phone, address
+- [ ] Change email (check it's not taken)
+- [ ] Change password (requires current password)
+- [ ] Success and error messages
+
+### Phase 4: Cart
+- [ ] `CartContext`: add, remove, change quantity, clear
+- [ ] Save cart to `localStorage` and load it on start
+- [ ] "Add to cart" on product page, with quantity
+- [ ] Personalization notes box for products that allow it
+- [ ] Cart page with line items, quantities, subtotal
+- [ ] Cart count badge in nav
+- [ ] Handle products that were hidden or removed since being added
+
+### Phase 5: Checkout & Orders
+- [ ] Decide checkout approach (section 12)
+- [ ] Checkout page: delivery method (ship / local pickup), address pre-filled from profile, notes
+- [ ] Order review step
+- [ ] `POST /api/orders` (server looks up real prices and computes the total)
+- [ ] Clear cart after a successful order
+- [ ] Order confirmation page
+- [ ] Order history list on the profile page
+- [ ] Order detail view with status
+
+### Phase 6: Admin (For Her)
+- [ ] Give one user the `admin` role (via Prisma Studio)
+- [ ] `requireAdmin` middleware
+- [ ] Admin link in nav (admins only)
+- [ ] Admin product list
+- [ ] Add/edit product form
+- [ ] Hide/show product toggle
+- [ ] Image upload with `multer`
+- [ ] Admin order list (newest first, filter by status)
+- [ ] Change order status
+
+### Phase 7: Polish & Launch
+- [ ] About page content (her story, photos, contact)
+- [ ] FAQ and policies page (custom-order returns, processing time, privacy)
+- [ ] Mobile nav menu
+- [ ] Favicon, page titles, basic meta description
+- [ ] Accessibility pass: alt text, labels on every input, keyboard-usable nav
+- [ ] Choose hosting (must allow a **persistent disk** for SQLite and uploads)
+- [ ] Production `.env` with a strong `SESSION_SECRET`
+- [ ] Deploy
+- [ ] Simple backup plan: copy the `.db` file and `uploads/` on a schedule
+- [ ] Custom domain
+
+---
+
+## 15. Feature Brainstorm
+
+Ideas to pick from later. Each is tagged by effort: 🟢 easy, 🟡 medium, 🔴 needs something "advanced" (see section 17). Move the ones you like into the `Backlog` column with the `idea` label.
+
+### Cricut-specific
+- 🟢 **Personalization notes** on products (name, font, color) as one text box
+- 🟡 **Structured personalization**: dropdowns for font and vinyl color, a text field for name
+- 🟢 **Color swatch chart** image on product pages (vinyl and shirt colors available)
+- 🟢 **"Made to order" processing time** shown on each product (e.g., "Ships in 5–7 days")
+- 🟡 **Custom request form**: customer describes an idea; saved as a request she can quote
+- 🔴 **Reference image upload** on custom requests (needs file uploads)
+- 🟢 **Gallery page** of past custom work for inspiration
+- 🟢 **Shop by occasion**: birthdays, weddings, teachers, holidays, team/spirit wear
+- 🟡 **Bulk / event orders**: quantity-based pricing note or "request a quote" for 10+
+- 🟢 **Care instructions** per product type (hand-wash tumblers, wash shirts inside out)
+- 🟢 **Material info** (permanent vs. removable vinyl, HTV, sublimation)
+
+### Shopping experience
+- 🟢 Sort products (price, newest)
+- 🟢 "Sold out" / "Unavailable" badge instead of hiding
+- 🟡 Favorites / wishlist (needs a `Favorite` table)
+- 🟢 "You might also like": other products in the same category
+- 🟢 Gift note field at checkout
+- 🟢 Local pickup option with pickup instructions
+- 🟡 Coupon / discount codes
+- 🟡 Multiple photos per product (needs `ProductImage` table)
+- 🟢 Testimonials section on the home page (real customer quotes, added by her)
+- 🟡 Customer reviews on products (logged-in customers who ordered it)
+
+### Customer account
+- 🟢 Order status tracker: Received → In Progress → Ready → Shipped/Picked Up
+- 🟢 Re-order button on past orders
+- 🔴 Email confirmations and status update emails (needs an email service)
+- 🔴 Forgot password by email (needs an email service)
+- 🟡 Delete my account
+
+### For her (admin / business tools)
+- 🟢 Dashboard: count of new orders, orders in progress
+- 🟡 **Pricing calculator**: blank cost + vinyl cost + minutes of work × hourly rate → suggested price
+- 🟡 Simple inventory of blanks (tumblers, shirts by size) with low-stock warnings
+- 🟢 Printable packing slip for an order
+- 🟡 Sales summary by month
+- 🟢 Internal notes on an order (customer can't see them)
+- 🟡 Export orders to CSV for bookkeeping
+
+### Site basics
+- 🟢 Contact page or section with social links (Facebook, Instagram, TikTok)
+- 🟢 Announcement banner ("Holiday orders close Dec 15!")
+- 🟢 Seasonal featured collection
+- 🟢 Friendly 404 page
+- 🟢 Policies page (returns on personalized items, privacy)
+
+> **A business note, not a coding one:** many popular designs (sports teams, cartoon characters, brand logos) are trademarked or copyrighted. Keeping the catalog to original designs, or properly licensed ones, avoids trouble. (Not legal advice.)
+
+---
+
+## 16. Brainstorming Session Script
+
+Use this with Claude (or any Claude Code session) to brainstorm **without writing code**. Paste:
+
+> "Read README.md. Run a brainstorming session with me using section 16. Ask **one question at a time**, wait for my answer, and keep a running list. Don't write any code. At the end, give me a list of new GitHub issues (title + one-sentence description + label + phase) that I can copy into my project. Keep suggestions boring-is-best; if you suggest anything advanced, explain what it is and why it's needed."
+
+**Questions to work through (ideally with her):**
+
+*The business*
+1. What does she sell most today? What does she *want* to sell more of?
+2. Is most of her work ready-made items, custom orders, or both?
+3. How do customers currently find and order from her (Facebook, word of mouth, Etsy, markets)?
+4. What part of taking orders is most annoying today? (This is usually the best feature to build first.)
+
+*Customers*
+5. Who are her typical customers (teachers, moms, teams, brides, businesses)?
+6. Do customers usually know exactly what they want, or need help deciding?
+7. Local pickup, shipping, or both? Any delivery area limits?
+
+*Orders & money*
+8. Does she want to collect payment online at launch, or confirm details first and invoice?
+9. How long does a typical order take? Does she need a cutoff before holidays?
+10. Are there minimums or bulk pricing?
+
+*Her time*
+11. How many orders per week can she realistically handle?
+12. Does she want to manage products herself, or will you add them for her at first?
+13. What would she check on her phone each day?
+
+*The site*
+14. Name, colors, and style she likes? Any existing logo?
+15. What should the About page say about her?
+16. Which three features would make her say "this is worth it" on launch day?
+
+---
+
+## 17. "Advanced" Things Explained
+
+These aren't fancy for the sake of it. Each one is the **simplest safe way** to handle a real need.
+
+| Thing | What it is | Why it's needed |
+|---|---|---|
+| **Password hashing** (`bcryptjs`) | Turns a password into a scrambled string that can't be reversed | If the database file ever leaks, real passwords aren't exposed. Never store plain passwords. `bcryptjs` is chosen over `bcrypt` because it's pure JavaScript with no native build step to break |
+| **Sessions + cookies** (`express-session`) | Server keeps a "who is logged in" record; browser holds a cookie that points to it | This is how login keeps working across page loads. `httpOnly` cookies can't be read by JavaScript, which blocks a common kind of theft |
+| **Vite proxy** | Dev server forwards `/api` calls to Express | Avoids CORS errors and cookie headaches during development, with one config line |
+| **Environment variables** (`.env`) | Settings kept outside the code | Secrets (like `SESSION_SECRET`) must never be committed to GitHub. Commit `.env.example`, never `.env` |
+| **Prisma migrations** | Versioned files that describe each database change | Lets you change tables safely and keeps dev and production databases in sync |
+| **Money in cents** | Store `$24.99` as `2499` | JavaScript decimals can round oddly (`0.1 + 0.2 ≠ 0.3`). Whole numbers avoid that entirely |
+| **Server-side price lookup** | Checkout recalculates totals from the database | The browser can be edited by anyone; prices must come from the server |
+| **File uploads** (`multer`) | Lets Express accept image files from a form | Needed only when she uploads product photos herself (Phase 6) |
+| **Webhooks** (Stripe, if used) | Stripe calls your server to say "this order was paid" | The only reliable way to know a payment went through. Only needed if you choose online payment |
+| **Email service** | Outside service that sends emails (confirmations, password resets) | Sending email reliably from your own server is hard. Only add it when a feature truly needs it |
+| **Persistent disk hosting** | A server whose files survive restarts and redeploys | SQLite and uploaded images are files. Some hosts wipe files on each deploy, so check before choosing |
+| **Backups** | Copies of the `.db` file and `uploads/` | Her orders and customer accounts live in one file. Lose it and they're gone |
+
+---
+
+## 18. Open Questions
+
+Answer these as they come up and move the answers into the relevant section.
+
+- [ ] Shop name, logo, and color scheme?
+- [ ] Order requests or online payments at launch? (section 12)
+- [ ] Shipping, local pickup, or both?
+- [ ] Will she add products herself from day one, or is the seed file / Prisma Studio fine at first?
+- [ ] Roughly how many products at launch?
+- [ ] Are most items personalized? (Affects how much Phase 4 personalization work matters)
+- [ ] Guest checkout, or require an account? *(Plan assumes account required; it's simpler to build)*
+- [ ] Hosting budget and preference? (Must support a persistent disk)
+- [ ] Does she already sell somewhere (Etsy, Facebook Marketplace) that the site should link to?
