@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router";
 import { apiGet } from "../api.js";
 import ProductCard from "../components/ProductCard.jsx";
+import NoResults from "../components/NoResults.jsx";
 
 export default function SearchPage() {
   const [searchParams] = useSearchParams();
@@ -28,15 +29,17 @@ export default function SearchPage() {
       text.toLowerCase().includes(words),
     ),
   );
+  const categories = [...new Set(products.map((product) => product.category))];
 
-  // TODO (Phase 1): a friendlier message when nothing matches.
   return (
     <div>
       <h1 className="mb-6 text-3xl font-bold">Search results for "{query}"</h1>
 
       {loading && <p>Loading products...</p>}
       {error && <p className="text-red-600">Couldn't load products: {error}</p>}
-      {!loading && !error && results.length === 0 && <p>No products found.</p>}
+      {!loading && !error && results.length === 0 && (
+        <NoResults query={query} categories={categories} />
+      )}
 
       <div className="grid grid-cols-2 gap-4 md:grid-cols-3">
         {results.map((product) => (
