@@ -7,6 +7,8 @@ import { useSearchParams } from "react-router";
 import { apiGet } from "../api.js";
 import ProductCard from "../components/ProductCard.jsx";
 import NoResults from "../components/NoResults.jsx";
+import LoadingMessage from "../components/LoadingMessage.jsx";
+import ErrorMessage from "../components/ErrorMessage.jsx";
 
 export default function SearchPage() {
   const [searchParams] = useSearchParams();
@@ -35,8 +37,8 @@ export default function SearchPage() {
     <div>
       <h1 className="mb-6 text-3xl font-bold">Search results for "{query}"</h1>
 
-      {loading && <p>Loading products...</p>}
-      {error && <p className="text-red-600">Couldn't load products: {error}</p>}
+      {loading && <LoadingMessage text="Loading products..." />}
+      {error && <ErrorMessage what="the products" detail={error} />}
       {!loading && !error && results.length === 0 && (
         <NoResults query={query} categories={categories} />
       )}
