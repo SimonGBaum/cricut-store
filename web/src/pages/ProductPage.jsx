@@ -2,9 +2,11 @@
 // product from GET /api/products/:id, and shows its photo, price, and description.
 
 import { useEffect, useState } from "react";
-import { Link, useParams } from "react-router";
+import { useParams } from "react-router";
 import { apiGet } from "../api.js";
 import { formatPrice } from "../formatPrice.js";
+import LoadingMessage from "../components/LoadingMessage.jsx";
+import ErrorMessage from "../components/ErrorMessage.jsx";
 
 export default function ProductPage() {
   const { id } = useParams();
@@ -22,28 +24,27 @@ export default function ProductPage() {
       .finally(() => setLoading(false));
   }, [id]);
 
-  if (loading) return <p>Loading...</p>;
-  if (error) {
-    return (
-      <div>
-        <p className="text-red-600">{error}</p>
-        <Link to="/" className="text-rose-600 underline">
-          Back to all products
-        </Link>
-      </div>
-    );
-  }
+  if (loading) return <LoadingMessage text="Loading product..." />;
+  if (error) return <ErrorMessage what="this product" detail={error} />;
 
   return (
     <div className="grid gap-8 md:grid-cols-2">
-      <img src={product.imageUrl} alt={product.name} className="w-full rounded-lg border border-stone-200" />
+      <img
+        src={product.imageUrl}
+        alt={product.name}
+        className="w-full rounded-lg border border-stone-200"
+      />
       <div>
         <p className="text-sm text-stone-500">{product.category}</p>
         <h1 className="text-3xl font-bold">{product.name}</h1>
-        <p className="mt-2 text-2xl text-rose-600">{formatPrice(product.priceCents)}</p>
+        <p className="mt-2 text-2xl text-rose-600">
+          {formatPrice(product.priceCents)}
+        </p>
         <p className="mt-4">{product.description}</p>
         {product.allowsPersonalization && (
-          <p className="mt-2 text-sm text-stone-500">This item can be personalized.</p>
+          <p className="mt-2 text-sm text-stone-500">
+            This item can be personalized.
+          </p>
         )}
         {/* TODO (Phase 4): make this button add the product to the cart. */}
         <button

@@ -7,6 +7,8 @@ import { apiGet } from "../api.js";
 import ProductCard from "../components/ProductCard.jsx";
 import { useSearchParams } from "react-router";
 import CategoryFilter from "../components/CategoryFilter.jsx";
+import LoadingMessage from "../components/LoadingMessage.jsx";
+import ErrorMessage from "../components/ErrorMessage.jsx";
 
 export default function HomePage() {
   const [products, setProducts] = useState([]);
@@ -44,12 +46,10 @@ export default function HomePage() {
           onSelect={chooseCategory}
         />
       )}
-      {loading && <p>Loading products...</p>}
-      {error && <p className="text-red-600">Couldn't load products: {error}</p>}
+      {loading && <LoadingMessage text="Loading products..." />}
+      {error && <ErrorMessage what="the products" detail={error} />}
       {!loading && !error && shown.length === 0 && (
-        <p className="text-stone-500">
-          No products in "{selected}" right now.
-        </p>
+        <p className="text-stone-500">No products in "{selected}" right now.</p>
       )}
 
       <div className="grid grid-cols-2 gap-4 md:grid-cols-3">
