@@ -6,6 +6,7 @@ import path from "node:path";
 import express from "express";
 import healthRoutes from "./routes/health.js";
 import productRoutes from "./routes/products.js";
+import authRoutes from "./routes/auth.js";
 
 export const app = express();
 
@@ -15,7 +16,7 @@ app.use(express.json());
 // ---- API routes ----
 app.use("/api/health", healthRoutes);
 app.use("/api/products", productRoutes);
-// TODO (Phase 2): app.use("/api/auth", authRoutes);
+app.use("/api/auth", authRoutes);
 // TODO (Phase 3): app.use("/api/users", userRoutes);
 // TODO (Phase 5): app.use("/api/orders", orderRoutes);
 // TODO (Phase 6): app.use("/api/admin", adminRoutes);
