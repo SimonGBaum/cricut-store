@@ -18,7 +18,7 @@ A small online shop for handmade Cricut products (tumblers, shirts, decals, sign
 8. [Product Images](#8-product-images)
 9. [Pages and Navigation](#9-pages-and-navigation)
 10. [API Endpoints (Planned)](#10-api-endpoints-planned)
-11. [Authentication Options (Decide Later)](#11-authentication-options-decide-later)
+11. [Authentication (Decided: Cookie Sessions)](#11-authentication-decided-cookie-sessions)
 12. [Checkout Options (Decide Later)](#12-checkout-options-decide-later)
 13. [Phase 0: Scaffold Instructions for Claude Code](#13-phase-0-scaffold-instructions-for-claude-code)
 14. [Roadmap for GitHub Projects](#14-roadmap-for-github-projects)
@@ -270,6 +270,8 @@ Keep it to **four tables** for the MVP. Use plain strings instead of enums for s
 
 > **Why copy name, price, and address into orders?** If she changes a product's price next month, old orders should still show what the customer actually paid. That's normal practice for order records, not over-engineering.
 
+**Phase 2 adds a fifth table:** `Session`, which stores login sessions so a server restart doesn't log everyone out (issue #23, see [section 11](#11-authentication-decided-cookie-sessions)).
+
 **Later (only if needed):** `ProductImage` (multiple photos per product), `Favorite` (wishlist), `Review`.
 
 ---
@@ -356,21 +358,72 @@ All routes start with `/api`. All responses are JSON.
 
 ---
 
-## 11. Authentication Options (Decide Later)
+## 11. Authentication (Decided: Cookie Sessions)
 
-Phase 0 only includes **stubs** (an empty `AuthContext`, placeholder Login/Register pages). Choose an approach before Phase 2.
+> **Decision (04DEC2026, issue #12):** we use **Option A, cookie sessions** (`express-session` + `bcryptjs`). It's the most boring choice. Logout is trivial, it fits our one-server setup, and it doesn't need an outside service.
+
+Phase 0 only included **stubs** (an empty `AuthContext`, placeholder Login/Register pages). Phase 2 builds the real thing as described below.
 
 | Option | How it works | Verdict |
 |---|---|---|
-| **A. Cookie sessions** (`express-session` + `bcryptjs`) | Server remembers who's logged in; browser holds a session cookie it can't read from JavaScript | ✅ **Recommended.** The most boring option, logout is trivial, and it fits the single-server setup |
-| B. JWT (JSON Web Tokens) | Server gives the browser a signed token | ⚠️ Popular in tutorials, but logout and "kick this user out" are harder. Not needed for one small server |
-| C. Hosted login (Auth0, Clerk, Firebase Auth, etc.) | An outside company handles login | ❌ Adds an external service and account, which goes against the "no external" goal |
+| **A. Cookie sessions** (`express-session` + `bcryptjs`) | Server remembers who's logged in; browser holds a session cookie it can't read from JavaScript | ✅ **Chosen.** The most boring option, logout is trivial, and it fits the single-server setup |
+| B. JWT (JSON Web Tokens) | Server gives the browser a signed token | Not chosen. Logout and "kick this user out" are harder, and one small server doesn't need it |
+| C. Hosted login (Auth0, Clerk, Firebase Auth, etc.) | An outside company handles login | Not chosen. Adds an external service and account, which goes against the "no external" goal |
 
-**If Option A is chosen, notes for later:**
-- Passwords are hashed with `bcryptjs` before saving (section 17).
-- Cookie settings: `httpOnly: true`, `sameSite: "lax"`, `secure: true` in production.
-- The default session storage (in memory) forgets everyone when the server restarts. That's fine for development; before launch, store sessions in SQLite (small package or a simple `Session` table).
-- "Forgot password" needs email sending, so it's a later feature. Early on, she can reset a password by hand in Prisma Studio.
+### How it will work
+
+**Passwords**
+- Passwords are hashed with `bcryptjs` (cost factor 10) before saving (section 17). The real password is never stored.
+- Emails are trimmed and lower-cased before saving or looking them up, so `Amy@Example.com ` and `amy@example.com` are the same account.
+- Every failed login gets the same message, **"Email or password is incorrect."**, so nobody can use the login form to check whether an email has an account.
+
+**What the session holds**
+- The session stores only `userId`. `GET /api/auth/me` uses it to look up the user and returns their info **without** `passwordHash`.
+
+**`express-session` settings** (set up once in `api/src/app.js`)
+
+| Setting | Value | Why |
+|---|---|---|
+| `secret` | `process.env.SESSION_SECRET` | Signs the cookie so it can't be forged. Already in `.env.example` |
+| `resave` | `false` | Don't re-save sessions that didn't change |
+| `saveUninitialized` | `false` | Don't create a session (or cookie) until someone logs in |
+| `rolling` | `true` | Each request resets the 7-day clock, so active customers stay logged in |
+| `cookie.httpOnly` | `true` | JavaScript in the page can't read the cookie, which blocks a common kind of theft |
+| `cookie.sameSite` | `"lax"` | Other websites can't send our cookie along with their requests (see CSRF below) |
+| `cookie.secure` | `true` in production only | Cookie is only sent over HTTPS. Off in development because `localhost` uses plain HTTP |
+| `cookie.maxAge` | 7 days | Logged-in customers stay logged in for a week after their last visit |
+
+**Login and logout**
+- **Login:** check the password, then call `req.session.regenerate()` before saving `userId`. This gives the user a brand-new session ID, which blocks *session fixation* (a trick where an attacker plants a session ID they already know before the victim logs in).
+- **Logout:** call `req.session.destroy()` and clear the cookie. The session is gone on the server, so the old cookie is useless.
+
+**Where sessions are stored**
+- Development starts with `express-session`'s default in-memory store. It forgets everyone when the server restarts, which is fine while building.
+- Issue #23 adds a `Session` table in `schema.prisma` (`sid` as the id, `data` as a JSON string, `expiresAt`) and a small `api/src/sessionStore.js` that extends `session.Store` with `get`, `set`, `destroy`, and `touch` using Prisma. Expired rows get deleted. This means **no extra session-store package**, and sessions show up in Prisma Studio.
+
+**CSRF (cross-site request forgery)**
+- CSRF is when another website tricks your browser into sending a request to our site with your login cookie. `sameSite: "lax"` stops the cookie from going along on cross-site POSTs. On top of that, our API only accepts JSON, and another site can't send JSON to us without a CORS "preflight" check, which we never allow. Together these are enough, so **no CSRF token library is needed**.
+
+**Production notes** (for Phase 7)
+- Set `SESSION_SECRET` to a long random string in the production `.env`.
+- If the host puts a proxy or HTTPS layer in front of the app (most do), add `app.set("trust proxy", 1)`. Without it, Express thinks the connection is plain HTTP and won't send `secure` cookies, so login silently fails.
+
+**Not yet**
+- "Forgot password" needs email sending, so it's a later feature. Until then, she can reset a password by hand in Prisma Studio.
+
+### Phase 2 build order
+
+Each issue and the files it touches:
+
+| Issue | What | Files |
+|---|---|---|
+| #13–#16 | Register, login, logout, and `me` endpoints | new `api/src/routes/auth.js`; `api/src/app.js` (add `express-session`, mount `/api/auth`) |
+| #17 | Load current user on start; `login`, `logout`, `register` | `web/src/context/AuthContext.jsx` |
+| #18, #19 | Register and login pages | `web/src/pages/RegisterPage.jsx`, `web/src/pages/LoginPage.jsx` |
+| #20 | Nav shows Login vs. Profile/Logout | `web/src/components/NavBar.jsx` |
+| #21 | Redirect to login, then come back | new `web/src/components/RequireLogin.jsx`; `web/src/App.jsx` (wrap protected routes) |
+| #22 | Block API routes for logged-out users | new `api/src/middleware/requireLogin.js` |
+| #23 | Keep sessions across restarts | `api/prisma/schema.prisma` (`Session` model) + migration; new `api/src/sessionStore.js`; `api/src/app.js` |
 
 ---
 
