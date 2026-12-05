@@ -1,6 +1,6 @@
 // Auth routes, mounted at /api/auth in app.js.
 // Uses db.js to save new users and bcryptjs to hash their passwords.
-// #13 adds register; login, logout, and "who am I" come in #14-#16.
+// #13 adds register, #14 adds login; logout and "who am I" come in #15-#16.
 
 import { Router } from "express";
 import bcrypt from "bcryptjs";
@@ -80,4 +80,71 @@ router.post("/register", async (req, res) => {
   res.status(201).json(user);
 });
 
+// Every login failure gets this exact message (README section 11). If
+// "no such email" and "wrong password" had different messages, anyone could
+// use the login form to find out who has an account.
+const LOGIN_FAILED = "Email or password is incorrect.";
+
+// A real bcrypt hash of a throwaway password, made once when the server
+// starts. When the email isn't found we still check the password against this,
+// so a missing account takes as long to reject as a wrong password. Otherwise
+// the faster "no account" response would give the same secret away by timing.
+const DUMMY_HASH = bcrypt.hashSync("not-a-real-password", 10);
+
+// POST /api/auth/login: check the email and password, then start a session.
+// Body: { email, password }
+// Success: 200 with the user (never passwordHash), plus a session cookie.
+router.post("/login", async (req, res) => {
+  const body = req.body ?? {};
+
+  // Same clean-up as register, so " Amy@Example.com" finds amy@example.com.
+  const email = cleanText(body.email).toLowerCase();
+  // Not trimmed, same as register.
+  const password = typeof body.password === "string" ? body.password : "";
+
+  // An empty form says nothing about which accounts exist, so it can get its
+  // own clearer message.
+  if (!email || !password) {
+    return res.status(400).json({ error: "Email and password are required." });
+  }
+
+  // This lookup does need passwordHash (to check against), so no `omit` here.
+  // It gets removed before the response is sent.
+  const user = await prisma.user.findUnique({ where: { email } });
+
+  // bcrypt.compare hashes the typed password the same way and checks for a
+  // match. It always runs, against the dummy hash when there is no user.
+  const passwordMatches = await bcrypt.compare(
+    password,
+    user ? user.passwordHash : DUMMY_HASH,
+  );
+  if (!user || !passwordMatches) {
+    // 401 = "Unauthorized": the login details are wrong.
+    return res.status(401).json({ error: LOGIN_FAILED });
+  }
+
+  // Throw away any session this browser already had and start a fresh one
+  // with a new ID. This blocks "session fixation", where an attacker plants a
+  // session ID they know and waits for the victim to log in with it.
+  // regenerate() takes a callback, so it's wrapped in a Promise for `await`.
+  // If it fails, the rejection goes to the error handler in app.js (500).
+  await new Promise((resolve, reject) => {
+    req.session.regenerate((err) => (err ? reject(err) : resolve()));
+  });
+
+  // The session stores only the user's id (README section 11). Everything
+  // else gets looked up fresh when it's needed, so it never goes stale.
+  req.session.userId = user.id;
+
+  // Save now, before replying, so a request that comes right after login
+  // (like GET /me in #16) already sees the session.
+  await new Promise((resolve, reject) => {
+    req.session.save((err) => (err ? reject(err) : resolve()));
+  });
+
+  // Copy every field except passwordHash into `safeUser` and send that.
+  // The underscore name means "deliberately unused".
+  const { passwordHash: _passwordHash, ...safeUser } = user;
+  res.json(safeUser);
+});
 export default router;
