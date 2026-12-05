@@ -1,6 +1,6 @@
 // Auth routes, mounted at /api/auth in app.js.
 // Uses db.js to save new users and bcryptjs to hash their passwords.
-// #13 adds register, #14 adds login; logout and "who am I" come in #15-#16.
+// #13 adds register, #14 adds login, #15 adds logout; "who am I" comes in #16.
 
 import { Router } from "express";
 import bcrypt from "bcryptjs";
@@ -147,4 +147,33 @@ router.post("/login", async (req, res) => {
   const { passwordHash: _passwordHash, ...safeUser } = user;
   res.json(safeUser);
 });
+
+// POST /api/auth/logout: end the session.
+// No body needed. Always replies 200 { ok: true }, even if the user wasn't
+// logged in, because "make sure I'm logged out" should never fail.
+router.post("/logout", async (req, res) => {
+  // destroy() deletes the session from the server's store. Even if someone
+  // copied the cookie, the ID in it no longer points to anything, so it's
+  // useless (README section 11). Like regenerate() and save() in /login, it
+  // takes a callback, so it's wrapped in a Promise for `await`. If it fails,
+  // the rejection goes to the error handler in app.js (500).
+  await new Promise((resolve, reject) => {
+    req.session.destroy((err) => (err ? reject(err) : resolve()));
+  });
+
+  // Also tell the browser to delete the cookie so it stops sending a dead ID.
+  // "connect.sid" is express-session's default cookie name (app.js doesn't
+  // set its own). The options must match app.js, or the browser treats this
+  // as a different cookie and keeps the old one.
+  res.clearCookie("connect.sid", {
+    path: "/",
+    httpOnly: true,
+    sameSite: "lax",
+    secure: process.env.NODE_ENV === "production",
+  });
+
+  // All API responses are JSON (README section 10).
+  res.json({ ok: true });
+});
+
 export default router;
