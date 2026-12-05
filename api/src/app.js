@@ -1,4 +1,4 @@
-// Creates the Express app: middleware, API routes, error handlers, and (in
+// Creates the Express app: middleware (JSON, sessions), API routes, error handlers, and (in
 // production) serving the built React site. Imported by server.js.
 // Kept separate from server.js so the app can be used without starting a server.
 
@@ -7,11 +7,47 @@ import express from "express";
 import healthRoutes from "./routes/health.js";
 import productRoutes from "./routes/products.js";
 import authRoutes from "./routes/auth.js";
+import session from "express-session";
 
 export const app = express();
 
 // Turns JSON request bodies into `req.body` objects.
 app.use(express.json());
+// ---- Login sessions ----
+// express-session gives every request a `req.session` object. When a route
+// saves something on it (login saves `userId`), the browser gets a cookie
+// holding a signed session ID, and the server keeps the data itself.
+// Settings come from README section 11.
+
+// Without a secret, anyone could forge a session cookie. Stop at startup
+// instead of running insecurely.
+if (!process.env.SESSION_SECRET) {
+  throw new Error("SESSION_SECRET is missing. Copy it from .env.example into .env");
+}
+app.use(
+  session({
+    // Signs the cookie so it can't be tampered with.
+    secret: process.env.SESSION_SECRET,
+    // Don't re-save a session that didn't change during the request.
+    resave: false,
+    // Don't create a session (or send a cookie) until someone logs in.
+    saveUninitialized: false,
+    // Every request resets the 7-day clock, so active customers stay logged in.
+    rolling: true,
+    cookie: {
+      // Page JavaScript can't read the cookie, which blocks a common kind of theft.
+      httpOnly: true,
+      // Other sites can't send our cookie with their POSTs (CSRF protection; see README 11).
+      sameSite: "lax",
+      // HTTPS-only in production. Off in development because localhost is plain HTTP.
+      secure: process.env.NODE_ENV === "production",
+      // 7 days, in milliseconds.
+      maxAge: 7 * 24 * 60 * 60 * 1000,
+    },
+    // No `store` yet, so sessions are kept in memory and a server restart
+    // logs everyone out. Fine while building; #23 moves them into the database.
+  }),
+);
 
 // ---- API routes ----
 app.use("/api/health", healthRoutes);

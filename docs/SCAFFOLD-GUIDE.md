@@ -87,17 +87,17 @@ These live at the top of the project.
 
 | File | What it does | When you'd edit it |
 |---|---|---|
-| `package.json` | The api's packages (`express`, `@prisma/client`, `@prisma/adapter-better-sqlite3`, `bcryptjs` for password hashing, and `prisma` for the command-line tool) and its scripts. `"type": "module"` means files use `import`/`export`. | Adding an approved package (Phase 2: `express-session`). |
+| `package.json` | The api's packages (`express`, `@prisma/client`, `@prisma/adapter-better-sqlite3`, `bcryptjs` for password hashing, `express-session` for login cookies, and `prisma` for the command-line tool) and its scripts. `"type": "module"` means files use `import`/`export`. | Adding an approved package. |
 | `src/server.js` | Starts the server: imports the app and calls `app.listen(port)`. | Rarely. |
-| `src/app.js` | Builds the Express app: JSON body parsing, mounts each route file under its URL, the `/api` 404 handler, production file serving, and the final error handler. | Every time you add a new route file (one `app.use(...)` line). |
+| `src/app.js` | Builds the Express app: JSON body parsing, login sessions (`express-session`, settings from README section 11), mounts each route file under its URL, the `/api` 404 handler, production file serving, and the final error handler. | Every time you add a new route file (one `app.use(...)` line). |
 | `src/db.js` | Creates the **one** shared Prisma client and exports it as `prisma`. | Almost never. |
 | `src/routes/health.js` | `GET /api/health` → `{ ok: true }`. Proves the API is up. | Never. |
 | `src/routes/products.js` | `GET /api/products` (active products only) and `GET /api/products/:id` (one product, or 404 JSON). | Phase 1+ (e.g. filtering by category on the server, if ever needed). |
-| `src/routes/auth.js` | `POST /api/auth/register`: checks the form fields, rejects a duplicate email (409), hashes the password with `bcryptjs`, and creates a `"customer"` user. Never returns `passwordHash`. | #14–#16 (login, logout, me). |
+| `src/routes/auth.js` | `POST /api/auth/register`: checks the form fields, rejects a duplicate email (409), hashes the password with `bcryptjs`, and creates a `"customer"` user. `POST /api/auth/login`: checks the password with `bcryptjs`, starts a fresh session holding only `userId`, and gives the same error for a wrong email or a wrong password. Neither ever returns `passwordHash`. | #15–#16 (logout, me). |
 | `src/generated/prisma/` | Code that `prisma generate` writes from the schema. Gitignored. | **Never**; it's rebuilt automatically. |
 | `prisma.config.js` | Tells the Prisma command-line tool where the schema, migrations, and seed script are, and loads `.env` to find `DATABASE_URL`. | Rarely. |
 | `.env.example` | A template for `.env`, committed to git. | When you add a new setting (also add it to your real `.env`). |
-| `.env` | Your real local settings. **Not committed.** `DATABASE_URL` = where the database file is, `PORT` = 3001, `SESSION_SECRET` = unused until Phase 2. | Locally, when a setting changes. |
+| `.env` | Your real local settings. **Not committed.** `DATABASE_URL` = where the database file is, `PORT` = 3001, `SESSION_SECRET` = signs the login cookie (the API won't start without it). | Locally, when a setting changes. |
 
 ### Why `server.js` and `app.js` are separate
 
