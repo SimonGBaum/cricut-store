@@ -83,3 +83,15 @@ model OrderItem {
   quantity        Int
   personalization String?
 }
+
+// Login sessions (#23). express-session reads and writes these rows through
+// src/sessionStore.js, so restarting the server doesn't log anyone out.
+// Deleting a row in Prisma Studio logs that person out.
+model Session {
+  // The session ID. The browser's cookie holds a signed copy of it.
+  sid       String   @id
+  // The whole session as a JSON string, e.g. {"cookie":{...},"userId":5}.
+  data      String
+  // When the session runs out. Expired rows are ignored, then deleted.
+  expiresAt DateTime
+}

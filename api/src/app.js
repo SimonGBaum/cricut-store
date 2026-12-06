@@ -8,6 +8,7 @@ import healthRoutes from "./routes/health.js";
 import productRoutes from "./routes/products.js";
 import authRoutes from "./routes/auth.js";
 import session from "express-session";
+import { PrismaSessionStore } from "./sessionStore.js";
 
 export const app = express();
 
@@ -44,8 +45,9 @@ app.use(
       // 7 days, in milliseconds.
       maxAge: 7 * 24 * 60 * 60 * 1000,
     },
-    // No `store` yet, so sessions are kept in memory and a server restart
-    // logs everyone out. Fine while building; #23 moves them into the database.
+    // Save sessions in the database's Session table (sessionStore.js), so a
+    // server restart doesn't log everyone out.
+    store: new PrismaSessionStore(),
   }),
 );
 
