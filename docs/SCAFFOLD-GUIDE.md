@@ -94,6 +94,7 @@ These live at the top of the project.
 | `src/routes/health.js` | `GET /api/health` → `{ ok: true }`. Proves the API is up. | Never. |
 | `src/routes/products.js` | `GET /api/products` (active products only) and `GET /api/products/:id` (one product, or 404 JSON). | Phase 1+ (e.g. filtering by category on the server, if ever needed). |
 | `src/routes/auth.js` | `POST /api/auth/register`: checks the form fields, rejects a duplicate email (409), hashes the password with `bcryptjs`, and creates a `"customer"` user. `POST /api/auth/login`: checks the password with `bcryptjs`, starts a fresh session holding only `userId`, and gives the same error for a wrong email or a wrong password. `POST /api/auth/logout`: destroys the session and clears the cookie (always 200, even when already logged out). `GET /api/auth/me`: looks up the user whose id is in the session and returns them, or `null` when nobody is logged in (always 200). None ever returns `passwordHash`. | Phase 3+ only if login rules change (profile routes go in `users.js`). |
+| `src/middleware/requireLogin.js` | `requireLogin(req, res, next)`: lets the request through if the session has a `userId`, otherwise replies 401 `{ error: "Please log in to continue." }`. Put it in front of any route only logged-in customers may use. Not used by any route yet (Phase 3 profile and Phase 5 orders will). | Rarely. `requireAdmin` (#45) goes in its own file next to it. |
 | `src/generated/prisma/` | Code that `prisma generate` writes from the schema. Gitignored. | **Never**; it's rebuilt automatically. |
 | `prisma.config.js` | Tells the Prisma command-line tool where the schema, migrations, and seed script are, and loads `.env` to find `DATABASE_URL`. | Rarely. |
 | `.env.example` | A template for `.env`, committed to git. | When you add a new setting (also add it to your real `.env`). |
@@ -339,8 +340,9 @@ Search the code for `TODO (Phase` to find every marked spot.
    });
    ```
    Put it **above** `router.get("/:id", ...)`, or Express will think "categories" is an id.
-3. The dev server restarts on save. Try `http://localhost:5173/api/products/categories`.
-4. Call it from a page with `apiGet("/api/products/categories")`.
+3. If only logged-in customers may use it, import `requireLogin` from `../middleware/requireLogin.js` and put it in front of the handler (`router.get("/x", requireLogin, handler)`), or in front of the whole file in `app.js` (`app.use("/api/<name>", requireLogin, <name>Routes)`). Logged-out requests then get a 401 and never reach the handler. (Categories are public, so this example skips it.)
+4. The dev server restarts on save. Try `http://localhost:5173/api/products/categories`.
+5. Call it from a page with `apiGet("/api/products/categories")`.
 
 ### Add a field to a table (example: `isFeatured` on Product)
 
@@ -393,7 +395,7 @@ Search the code for `TODO (Phase` to find every marked spot.
 - **Hook:** a React function starting with `use` (`useState`, `useEffect`, `useContext`, `useParams`...) that lets a component use React features.
 - **JSON:** a text format for data, e.g. `{ "ok": true }`. The API sends and receives it.
 - **JSX:** the HTML-like syntax inside `.jsx` files.
-- **Middleware:** a function Express runs on a request before (or instead of) the final route handler, e.g. `express.json()`, and later `requireLogin`.
+- **Middleware:** a function Express runs on a request before (or instead of) the final route handler, e.g. `express.json()` and `requireLogin`.
 - **Migration:** a saved change to the database structure (a `.sql` file Prisma writes).
 - **Monorepo:** one git repository holding several related packages (`web` and `api`).
 - **ORM:** Object-Relational Mapper. Lets you use the database with JavaScript (`prisma.product.findMany()`) instead of SQL.
