@@ -89,12 +89,13 @@ These live at the top of the project.
 |---|---|---|
 | `package.json` | The api's packages (`express`, `@prisma/client`, `@prisma/adapter-better-sqlite3`, `bcryptjs` for password hashing, `express-session` for login cookies, and `prisma` for the command-line tool) and its scripts. `"type": "module"` means files use `import`/`export`. | Adding an approved package. |
 | `src/server.js` | Starts the server: imports the app and calls `app.listen(port)`. | Rarely. |
-| `src/app.js` | Builds the Express app: JSON body parsing, login sessions (`express-session`, settings from README section 11), mounts each route file under its URL, the `/api` 404 handler, production file serving, and the final error handler. | Every time you add a new route file (one `app.use(...)` line). |
+| `src/app.js` | Builds the Express app: JSON body parsing, login sessions (`express-session`, settings from README section 11, saved in the database through `sessionStore.js`), mounts each route file under its URL, the `/api` 404 handler, production file serving, and the final error handler. | Every time you add a new route file (one `app.use(...)` line). |
 | `src/db.js` | Creates the **one** shared Prisma client and exports it as `prisma`. | Almost never. |
 | `src/routes/health.js` | `GET /api/health` → `{ ok: true }`. Proves the API is up. | Never. |
 | `src/routes/products.js` | `GET /api/products` (active products only) and `GET /api/products/:id` (one product, or 404 JSON). | Phase 1+ (e.g. filtering by category on the server, if ever needed). |
 | `src/routes/auth.js` | `POST /api/auth/register`: checks the form fields, rejects a duplicate email (409), hashes the password with `bcryptjs`, and creates a `"customer"` user. `POST /api/auth/login`: checks the password with `bcryptjs`, starts a fresh session holding only `userId`, and gives the same error for a wrong email or a wrong password. `POST /api/auth/logout`: destroys the session and clears the cookie (always 200, even when already logged out). `GET /api/auth/me`: looks up the user whose id is in the session and returns them, or `null` when nobody is logged in (always 200). None ever returns `passwordHash`. | Phase 3+ only if login rules change (profile routes go in `users.js`). |
 | `src/middleware/requireLogin.js` | `requireLogin(req, res, next)`: lets the request through if the session has a `userId`, otherwise replies 401 `{ error: "Please log in to continue." }`. Put it in front of any route only logged-in customers may use. Not used by any route yet (Phase 3 profile and Phase 5 orders will). | Rarely. `requireAdmin` (#45) goes in its own file next to it. |
+| `src/sessionStore.js` | `PrismaSessionStore`: tells `express-session` how to read, save, delete, and refresh sessions in the `Session` table, so a server restart doesn't log anyone out. Expired sessions are ignored, then deleted (on sight, and in a sweep once an hour). Plain Prisma, no extra package (README section 11). | Rarely. |
 | `src/generated/prisma/` | Code that `prisma generate` writes from the schema. Gitignored. | **Never**; it's rebuilt automatically. |
 | `prisma.config.js` | Tells the Prisma command-line tool where the schema, migrations, and seed script are, and loads `.env` to find `DATABASE_URL`. | Rarely. |
 | `.env.example` | A template for `.env`, committed to git. | When you add a new setting (also add it to your real `.env`). |
@@ -131,7 +132,7 @@ Prisma 7 (the current version) generates its client as TypeScript files in `src/
 
 ### `prisma/schema.prisma`
 
-The **schema** is the list of tables (Prisma calls them **models**) and their columns (**fields**). All four MVP tables exist already, so later phases mostly *use* them rather than create them.
+The **schema** is the list of tables (Prisma calls them **models**) and their columns (**fields**). All four MVP tables exist already, plus the `Session` table added in Phase 2, so later phases mostly *use* them rather than create them.
 
 | Model | What it holds | Notable fields |
 |---|---|---|
@@ -139,6 +140,7 @@ The **schema** is the list of tables (Prisma calls them **models**) and their co
 | `Product` | Things for sale | `priceCents` is a whole number of cents. `isActive` hides a product without deleting it. `allowsPersonalization` will show a notes box in Phase 4. |
 | `Order` | One checkout (Phase 5) | `userId` links to a User. `status` is a plain string like `"Received"`. `ship*` fields are a *copy* of the address at order time. |
 | `OrderItem` | One line in an order | Links to an Order and a Product. `productName` and `priceCents` are *copies* taken at order time. |
+| `Session` | Login sessions (Phase 2, #23), written by `src/sessionStore.js` | `sid` is the session ID from the cookie. `data` is the whole session as a JSON string (it holds `userId`). `expiresAt` moves 7 days ahead on each visit. No link to `User`. Deleting a row in Prisma Studio logs that person out. |
 
 Field syntax in one line: `priceCents Int` means "a column named priceCents holding whole numbers." A `?` means it can be empty. `@default(...)` fills it in automatically. `@updatedAt` refreshes the time on every change. Lines like `user User @relation(...)` connect tables. They're not real columns, but they let Prisma fetch related rows (e.g. an order *with* its items).
 
@@ -148,7 +150,7 @@ Field syntax in one line: `priceCents Int` means "a column named priceCents hold
 
 ### Migrations
 
-A **migration** is a saved, step-by-step change to the database structure, kept as a `.sql` file in `prisma/migrations/`. The first one (`..._init`) creates all four tables. Migrations are committed to git, so any computer can rebuild the exact same database structure by running `npm run db:migrate`.
+A **migration** is a saved, step-by-step change to the database structure, kept as a `.sql` file in `prisma/migrations/`. The first one (`..._init`) creates all four tables, and `..._add_sessions` (Phase 2) adds the `Session` table. Migrations are committed to git, so any computer can rebuild the exact same database structure by running `npm run db:migrate`.
 
 `migration_lock.toml` just records that we use SQLite. Leave it alone.
 
@@ -310,7 +312,7 @@ The Tailwind docs (tailwindcss.com/docs) have a search box. Type what you want (
 | Phase | Create | Change |
 |---|---|---|
 | **1: Catalog** | Real photos in `web/public/images/products/` | `api/prisma/seed.js` (real products), `HomePage.jsx` (category buttons, featured section), `ProductPage.jsx`, `SearchPage.jsx`; `schema.prisma` + migration for `isFeatured` |
-| **2: Accounts** | `api/src/routes/auth.js`, `api/src/middleware/requireLogin.js`, `web/src/components/RequireLogin.jsx` | `api/src/app.js` (mount auth routes, add `express-session`), `AuthContext.jsx`, `LoginPage.jsx`, `RegisterPage.jsx`, `NavBar.jsx`, `App.jsx` (wrap protected routes) |
+| **2: Accounts** | `api/src/routes/auth.js`, `api/src/middleware/requireLogin.js`, `api/src/sessionStore.js`, `web/src/components/RequireLogin.jsx` | `api/src/app.js` (mount auth routes, add `express-session` with the database session store), `schema.prisma` + migration for `Session`, `AuthContext.jsx`, `LoginPage.jsx`, `RegisterPage.jsx`, `NavBar.jsx`, `App.jsx` (wrap protected routes) |
 | **3: Profile** | `api/src/routes/users.js` | `app.js`, `ProfilePage.jsx` |
 | **4: Cart** | (none required) | `CartContext.jsx`, `ProductPage.jsx` (add-to-cart, personalization box), `CartPage.jsx`, `NavBar.jsx` (badge already wired) |
 | **5: Checkout** | `api/src/routes/orders.js` | `app.js`, `CheckoutPage.jsx`, `OrderConfirmationPage.jsx`, `ProfilePage.jsx` (order history) |
