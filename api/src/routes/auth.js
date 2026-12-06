@@ -1,6 +1,6 @@
 // Auth routes, mounted at /api/auth in app.js.
 // Uses db.js to save new users and bcryptjs to hash their passwords.
-// #13 adds register, #14 adds login, #15 adds logout; "who am I" comes in #16.
+// #13 adds register, #14 adds login, #15 adds logout, #16 adds "who am I" (/me).
 
 import { Router } from "express";
 import bcrypt from "bcryptjs";
@@ -174,6 +174,31 @@ router.post("/logout", async (req, res) => {
 
   // All API responses are JSON (README section 10).
   res.json({ ok: true });
+});
+
+// GET /api/auth/me: who is logged in right now?
+// Success: 200 with the user (never passwordHash), or 200 with `null` when
+// nobody is logged in. "Nobody" is a normal answer here, not an error, so
+// it isn't a 401. The React app asks this on every page load.
+router.get("/me", async (req, res) => {
+  // Login (#14) put only the id in the session. No session, or a logged-out
+  // one, means there's no userId.
+  const userId = req.session.userId;
+  if (!userId) {
+    return res.json(null);
+  }
+
+  // Look the user up fresh instead of trusting a copy saved at login, so a
+  // changed name or role shows up right away (README section 11).
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    // Same as register: never send the hash to the browser.
+    omit: { passwordHash: true },
+  });
+
+  // If the account was deleted after login, the session points at nobody.
+  // findUnique returns null then, which is the right answer anyway.
+  res.json(user);
 });
 
 export default router;
