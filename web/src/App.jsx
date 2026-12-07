@@ -3,6 +3,7 @@
 
 import { Route, Routes } from "react-router";
 import Layout from "./components/Layout.jsx";
+import RequireLogin from "./components/RequireLogin.jsx";
 import AboutPage from "./pages/AboutPage.jsx";
 import CartPage from "./pages/CartPage.jsx";
 import CheckoutPage from "./pages/CheckoutPage.jsx";
@@ -26,10 +27,13 @@ export default function App() {
         <Route path="/register" element={<RegisterPage />} />
         <Route path="/cart" element={<CartPage />} />
         <Route path="/about" element={<AboutPage />} />
-        {/* TODO (Phase 2): wrap these three in a RequireLogin component. */}
-        <Route path="/profile" element={<ProfilePage />} />
-        <Route path="/checkout" element={<CheckoutPage />} />
-        <Route path="/orders/:id" element={<OrderConfirmationPage />} />
+        {/* Logged-in customers only (README section 9). RequireLogin sends
+            everyone else to /login and brings them back afterward. */}
+        <Route element={<RequireLogin />}>
+          <Route path="/profile" element={<ProfilePage />} />
+          <Route path="/checkout" element={<CheckoutPage />} />
+          <Route path="/orders/:id" element={<OrderConfirmationPage />} />
+        </Route>
         {/* TODO (Phase 6): /admin/* routes, admins only. */}
         <Route path="*" element={<NotFoundPage />} />
       </Route>
