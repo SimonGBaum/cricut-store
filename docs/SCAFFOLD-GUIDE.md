@@ -214,6 +214,7 @@ After that, `login`, `register`, and `logout` keep `user` up to date themselves,
 | `Layout.jsx` | NavBar on top, Footer at the bottom, and `<Outlet />` in the middle where the current page appears. | Changing the page frame (e.g. max width). |
 | `NavBar.jsx` | Logo, Home, About, SearchBar, Cart (with count badge), Checkout, then **Login** if `user` is null, or **Profile + Logout button** if logged in. | Phase 2 (Logout), Phase 6 (Admin link), Phase 7 (mobile "Menu" toggle). |
 | `SearchBar.jsx` | A **controlled input** (its text lives in `useState`). On submit, it navigates to `/search?q=...`. | Rarely. |
+| `FormField.jsx` | One labeled form box: `<label>` + `<input>` + optional `hint` line. Pass `id` and `label`; every other prop (`type`, `value`, `onChange`, `autoComplete`, `name`...) goes straight to the `<input>`. The label and hint are linked to the input for screen readers. | Rarely. Use it for every new form field. |
 | `ProductCard.jsx` | One product tile: image (with `alt` text), category, name, price. Links to `/products/:id`. Receives the product as a **prop**. | Phase 1 styling. |
 | `Footer.jsx` | Copyright line with the current year. | Phase 7: links to FAQ/policies. |
 
@@ -224,7 +225,7 @@ After that, `login`, `register`, and `logout` keep `user` up to date themselves,
 | `HomePage.jsx` | `/` | Fetches `/api/products`, shows loading/error messages and a grid of `ProductCard`s. | Phase 1 adds featured + category filters |
 | `ProductPage.jsx` | `/products/:id` | Reads `id` from the URL with `useParams`, fetches that product, shows it. "Add to cart" is disabled. | Phase 1 polish, Phase 4 cart button |
 | `SearchPage.jsx` | `/search?q=` | Reads `q` with `useSearchParams`, fetches all products, keeps ones whose name/description/category contain `q` (case-insensitive). | Phase 1 empty-results polish |
-| `LoginPage.jsx` | `/login` | Placeholder heading + TODO | Phase 2 |
+| `LoginPage.jsx` | `/login` | Email + password form. Calls `login()` from `useAuth()`. Shows the server's message (e.g. "Email or password is incorrect.") in a red box. On success, goes to `location.state.from` (set by `RequireLogin`, #21) or `/`. The "Create an account" link passes that state along. | Phase 2 (#19) |
 | `RegisterPage.jsx` | `/register` | Placeholder | Phase 2 |
 | `ProfilePage.jsx` | `/profile` | Placeholder | Phase 3 (and Phase 5 order history) |
 | `CartPage.jsx` | `/cart` | Placeholder | Phase 4 |
@@ -249,6 +250,30 @@ useEffect(() => {
 ```
 
 Copy this pattern for any new page that loads data.
+
+**The form pattern** used by LoginPage (and later RegisterPage and the profile and checkout forms):
+
+```jsx
+const [email, setEmail] = useState("");             // one state per box (controlled inputs)
+const [error, setError] = useState("");             // message to show, or ""
+const [submitting, setSubmitting] = useState(false); // disables the button while waiting
+
+async function handleSubmit(event) {
+  event.preventDefault();          // stop the page from reloading
+  setError("");
+  setSubmitting(true);
+  try {
+    await login(email, password);  // throws with the server's message on failure
+    navigate(from, { replace: true });
+  } catch (err) {
+    setError(err.message);
+  } finally {
+    setSubmitting(false);
+  }
+}
+```
+
+Put `noValidate` on the `<form>` so the browser's own pop-ups don't compete with your messages, and show `error` in a `<p role="alert">`.
 
 ---
 
