@@ -191,10 +191,21 @@ Run `npm run db:studio`. A browser tab opens showing every table like a spreadsh
 
 A **context** is React's way to share a value with *every* component without passing it down by hand through each one. Each context file has a **Provider** (wraps the app in `main.jsx` and holds the value) and a **hook** to read it.
 
-| File | Phase 0 behavior | Filled in by |
+| File | What it does now | Filled in by |
 |---|---|---|
-| `AuthContext.jsx` | `useAuth()` returns `{ user: null, logout }`. Nobody is ever logged in, and `logout` does nothing. | Phase 2 |
+| `AuthContext.jsx` | `useAuth()` returns `{ user, loading, login, logout, register }`. On start it asks `GET /api/auth/me` who is logged in. `user` is that user (never `passwordHash`) or `null`, and `loading` stays `true` until the answer arrives. `login(email, password)` and `register({ email, password, firstName, lastName })` call the API and store the user. `register` logs in right after creating the account. `logout()` ends the session and sets `user` back to `null`. Errors are thrown with the server's message for the page to show. | Phase 2 (#17) |
 | `CartContext.jsx` | `useCart()` returns `{ items: [], itemCount: 0 }`. | Phase 4 |
+
+### How the app knows who's logged in
+
+The login cookie is `httpOnly`, so JavaScript can't read it, and the browser can't tell who is logged in by itself. Instead, `AuthProvider` asks the server once when the app starts:
+
+1. The page loads with `user = null` and `loading = true`.
+2. `GET /api/auth/me` goes out, and the browser attaches the cookie automatically.
+3. The server looks up the session and replies with the user, or with `null`.
+4. `user` is set and `loading` becomes `false`. Every component using `useAuth()` redraws, so the NavBar switches to Profile/Logout.
+
+After that, `login`, `register`, and `logout` keep `user` up to date themselves, with no need to ask `/me` again. Anything that depends on being logged in (like `RequireLogin`, #21) should wait while `loading` is `true`. Otherwise it would decide "not logged in" before the server has answered.
 
 ### Components (`src/components/`)
 
@@ -247,7 +258,7 @@ What happens when you open **http://localhost:5173/**:
 
 1. **Browser → Vite.** The browser asks port 5173 for `/`. Vite sends back `web/index.html`.
 2. **`index.html`** loads `/src/main.jsx`.
-3. **`main.jsx`** sets up `BrowserRouter`, `AuthProvider`, and `CartProvider`, then draws `<App />` into `<div id="root">`.
+3. **`main.jsx`** sets up `BrowserRouter`, `AuthProvider`, and `CartProvider`, then draws `<App />` into `<div id="root">`. `AuthProvider` immediately asks `GET /api/auth/me` who is logged in (see "How the app knows who's logged in" in section 5).
 4. **`App.jsx`**: React Router looks at the URL (`/`). The parent route draws **`Layout.jsx`**, and the child route `path="/"` picks **`HomePage.jsx`** to go in Layout's `<Outlet />`.
 5. **`Layout.jsx`** draws **`NavBar.jsx`** (which reads `useAuth()` and `useCart()`) and **`Footer.jsx`**.
 6. **`HomePage.jsx`** appears with `loading = true`, so it shows "Loading products...". Then its `useEffect` runs and calls `apiGet("/api/products")`.
