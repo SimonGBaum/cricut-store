@@ -215,6 +215,7 @@ After that, `login`, `register`, and `logout` keep `user` up to date themselves,
 | `NavBar.jsx` | Logo, Home, About, SearchBar, Cart (with count badge), Checkout, then the account links: nothing while `loading` is true (so there's no flash of the wrong link), then **Login** if `user` is null, or **Profile + Logout button** if logged in. Logout calls `logout()` and goes home. | Phase 6 (Admin link), Phase 7 (mobile "Menu" toggle). |
 | `SearchBar.jsx` | A **controlled input** (its text lives in `useState`). On submit, it navigates to `/search?q=...`. | Rarely. |
 | `FormField.jsx` | One labeled form box: `<label>` + `<input>` + optional `hint` line. Pass `id` and `label`; every other prop (`type`, `value`, `onChange`, `autoComplete`, `name`...) goes straight to the `<input>`. The label and hint are linked to the input for screen readers. | Rarely. Use it for every new form field. |
+| `RequireLogin.jsx` | A parent route in `App.jsx` around the login-only pages (`/profile`, `/checkout`, `/orders/:id`). Shows "Checking your login..." while `loading`, sends logged-out visitors to `/login` with `state.from` set to the page they wanted, and otherwise draws the page in its `<Outlet />`. This only affects what the browser shows. The API's `requireLogin` (#22) is the real lock. | Rarely. To protect a new page, put its `<Route>` inside the RequireLogin group. |
 | `ProductCard.jsx` | One product tile: image (with `alt` text), category, name, price. Links to `/products/:id`. Receives the product as a **prop**. | Phase 1 styling. |
 | `Footer.jsx` | Copyright line with the current year. | Phase 7: links to FAQ/policies. |
 
@@ -309,6 +310,7 @@ What happens when you open **http://localhost:5173/**:
 
 - Clicking a `<Link to="/about">` changes the URL **without reloading the page**. React Router notices and swaps in the matching page component.
 - `App.jsx` has one parent `<Route element={<Layout />}>` with no `path`. Every page route is *inside* it. So React Router always draws `Layout` first, then puts the matching page where Layout's `<Outlet />` is. **That's why the nav bar and footer appear on every page** without any page including them.
+- **Login-only pages** sit inside a second parent route, `<Route element={<RequireLogin />}>`. It works like Layout: no `path`, and it draws the matching page in its `<Outlet />`, but only when someone is logged in. Otherwise `<Navigate to="/login" replace state={{ from }} />` sends the visitor to the login page, and after logging in (or signing up) they land back on the page they wanted.
 - `:id` in `/products/:id` is a **URL parameter**. `useParams()` in `ProductPage` reads it (`/products/3` → `id = "3"`).
 - `?q=decal` is a **query string**. `useSearchParams()` in `SearchPage` reads it.
 - `path="*"` matches anything not matched above, so it shows `NotFoundPage`.
@@ -366,7 +368,7 @@ Search the code for `TODO (Phase` to find every marked spot.
 ### Add a new page (example: FAQ)
 
 1. Create `web/src/pages/FaqPage.jsx` (copy `AboutPage.jsx` and change the text and function name).
-2. In `web/src/App.jsx`, import it and add `<Route path="/faq" element={<FaqPage />} />` inside the Layout route, **above** the `path="*"` line.
+2. In `web/src/App.jsx`, import it and add `<Route path="/faq" element={<FaqPage />} />` inside the Layout route, **above** the `path="*"` line. If only logged-in customers should see it, put the `<Route>` inside the `<Route element={<RequireLogin />}>` group instead.
 3. Link to it somewhere, e.g. `<Link to="/faq">FAQ</Link>` in `Footer.jsx`.
 
 ### Add a new API route (example: list categories)
@@ -441,6 +443,7 @@ Search the code for `TODO (Phase` to find every marked spot.
 - **ORM:** Object-Relational Mapper. Lets you use the database with JavaScript (`prisma.product.findMany()`) instead of SQL.
 - **Prisma:** the ORM this project uses. Also the command-line tool (`prisma migrate`, `prisma studio`).
 - **Props:** inputs passed to a component, like `<ProductCard product={product} />`.
+- **Protected route:** a page only logged-in customers can open. In this app, any route inside the `RequireLogin` group in `App.jsx`.
 - **Proxy:** a middleman that forwards requests. Vite forwards `/api` requests to Express.
 - **Route:** (API) a URL + method that Express answers, like `GET /api/products`. (Web) a URL that React Router maps to a page.
 - **Schema:** the description of the database tables (`schema.prisma`).
