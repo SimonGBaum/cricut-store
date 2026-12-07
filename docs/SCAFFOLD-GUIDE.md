@@ -226,7 +226,7 @@ After that, `login`, `register`, and `logout` keep `user` up to date themselves,
 | `ProductPage.jsx` | `/products/:id` | Reads `id` from the URL with `useParams`, fetches that product, shows it. "Add to cart" is disabled. | Phase 1 polish, Phase 4 cart button |
 | `SearchPage.jsx` | `/search?q=` | Reads `q` with `useSearchParams`, fetches all products, keeps ones whose name/description/category contain `q` (case-insensitive). | Phase 1 empty-results polish |
 | `LoginPage.jsx` | `/login` | Email + password form. Calls `login()` from `useAuth()`. Shows the server's message (e.g. "Email or password is incorrect.") in a red box. On success, goes to `location.state.from` (set by `RequireLogin`, #21) or `/`. The "Create an account" link passes that state along. | Phase 2 (#19) |
-| `RegisterPage.jsx` | `/register` | Placeholder | Phase 2 |
+| `RegisterPage.jsx` | `/register` | First name, last name, email, password, confirm password. Checks them in the browser first (`findProblem()`, same rules and messages as the server, plus "passwords don't match"), then calls `register()`, which creates the account and logs in. Shows server errors (e.g. duplicate email) in the red box. On success, goes to `location.state.from` or `/`. | Phase 2 (#18) |
 | `ProfilePage.jsx` | `/profile` | Placeholder | Phase 3 (and Phase 5 order history) |
 | `CartPage.jsx` | `/cart` | Placeholder | Phase 4 |
 | `CheckoutPage.jsx` | `/checkout` | Placeholder | Phase 5 |
@@ -251,7 +251,7 @@ useEffect(() => {
 
 Copy this pattern for any new page that loads data.
 
-**The form pattern** used by LoginPage (and later RegisterPage and the profile and checkout forms):
+**The form pattern** used by LoginPage and RegisterPage (and later the profile and checkout forms):
 
 ```jsx
 const [email, setEmail] = useState("");             // one state per box (controlled inputs)
@@ -274,6 +274,8 @@ async function handleSubmit(event) {
 ```
 
 Put `noValidate` on the `<form>` so the browser's own pop-ups don't compete with your messages, and show `error` in a `<p role="alert">`.
+
+For forms with many boxes (RegisterPage), keep them in one state object and use a single `handleChange` that updates `form[event.target.name]`. Give each input a `name` that matches its key. Checking in the browser first is a convenience. The server must still check everything.
 
 ---
 
