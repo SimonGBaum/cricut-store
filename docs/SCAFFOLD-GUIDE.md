@@ -203,7 +203,7 @@ The login cookie is `httpOnly`, so JavaScript can't read it, and the browser can
 1. The page loads with `user = null` and `loading = true`.
 2. `GET /api/auth/me` goes out, and the browser attaches the cookie automatically.
 3. The server looks up the session and replies with the user, or with `null`.
-4. `user` is set and `loading` becomes `false`. Every component using `useAuth()` redraws, so the NavBar switches to Profile/Logout.
+4. `user` is set and `loading` becomes `false`. Every component using `useAuth()` redraws. The NavBar, which showed no account links while `loading` was `true`, now shows Login or Profile/Logout.
 
 After that, `login`, `register`, and `logout` keep `user` up to date themselves, with no need to ask `/me` again. Anything that depends on being logged in (like `RequireLogin`, #21) should wait while `loading` is `true`. Otherwise it would decide "not logged in" before the server has answered.
 
@@ -212,7 +212,7 @@ After that, `login`, `register`, and `logout` keep `user` up to date themselves,
 | File | What it does | When you'd edit it |
 |---|---|---|
 | `Layout.jsx` | NavBar on top, Footer at the bottom, and `<Outlet />` in the middle where the current page appears. | Changing the page frame (e.g. max width). |
-| `NavBar.jsx` | Logo, Home, About, SearchBar, Cart (with count badge), Checkout, then **Login** if `user` is null, or **Profile + Logout button** if logged in. | Phase 2 (Logout), Phase 6 (Admin link), Phase 7 (mobile "Menu" toggle). |
+| `NavBar.jsx` | Logo, Home, About, SearchBar, Cart (with count badge), Checkout, then the account links: nothing while `loading` is true (so there's no flash of the wrong link), then **Login** if `user` is null, or **Profile + Logout button** if logged in. Logout calls `logout()` and goes home. | Phase 6 (Admin link), Phase 7 (mobile "Menu" toggle). |
 | `SearchBar.jsx` | A **controlled input** (its text lives in `useState`). On submit, it navigates to `/search?q=...`. | Rarely. |
 | `FormField.jsx` | One labeled form box: `<label>` + `<input>` + optional `hint` line. Pass `id` and `label`; every other prop (`type`, `value`, `onChange`, `autoComplete`, `name`...) goes straight to the `<input>`. The label and hint are linked to the input for screen readers. | Rarely. Use it for every new form field. |
 | `ProductCard.jsx` | One product tile: image (with `alt` text), category, name, price. Links to `/products/:id`. Receives the product as a **prop**. | Phase 1 styling. |

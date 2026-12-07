@@ -1,6 +1,7 @@
 // The top navigation bar, shown on every page by Layout.jsx.
-// Reads the user from AuthContext (to show Login or Profile/Logout) and the
-// cart count from CartContext. Includes the SearchBar.
+// Reads the user from AuthContext (to show Login, or Profile + Logout, once
+// GET /api/auth/me has answered) and the cart count from CartContext.
+// Includes the SearchBar.
 
 import { Link, useNavigate } from "react-router";
 import { useAuth } from "../context/AuthContext.jsx";
@@ -10,7 +11,7 @@ import SearchBar from "./SearchBar.jsx";
 const linkClass = "text-stone-700 hover:text-rose-600";
 
 export default function NavBar() {
-  const { user, logout } = useAuth();
+  const { user, loading, logout } = useAuth();
   const { itemCount } = useCart();
   const navigate = useNavigate();
 
@@ -45,21 +46,24 @@ export default function NavBar() {
         <Link to="/checkout" className={linkClass}>
           Checkout
         </Link>
-
-        {user ? (
-          <>
-            <Link to="/profile" className={linkClass}>
-              Profile
+        {/* Until /me answers (a moment after every page load) we don't know
+            who's logged in, so show neither choice. Otherwise a logged-in
+            customer would see "Login" flash before Profile/Logout appears. */}
+        {!loading &&
+          (user ? (
+            <>
+              <Link to="/profile" className={linkClass}>
+                Profile
+              </Link>
+              <button type="button" onClick={handleLogout} className={linkClass}>
+                Logout
+              </button>
+            </>
+          ) : (
+            <Link to="/login" className={linkClass}>
+              Login
             </Link>
-            <button type="button" onClick={handleLogout} className={linkClass}>
-              Logout
-            </button>
-          </>
-        ) : (
-          <Link to="/login" className={linkClass}>
-            Login
-          </Link>
-        )}
+          ))}
       </nav>
     </header>
   );
