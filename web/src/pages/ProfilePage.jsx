@@ -8,6 +8,7 @@ import { useEffect, useState } from "react";
 import { apiGet } from "../api.js";
 import LoadingMessage from "../components/LoadingMessage.jsx";
 import ErrorMessage from "../components/ErrorMessage.jsx";
+import ProfileForm from "../components/ProfileForm.jsx";
 
 // Phone and address are optional, so new accounts don't have them yet.
 function NotAdded() {
@@ -18,6 +19,8 @@ export default function ProfilePage() {
   const [profile, setProfile] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  // true while the edit form is showing instead of the info card.
+  const [editing, setEditing] = useState(false);
 
   // Runs once when the page opens.
   useEffect(() => {
@@ -26,6 +29,12 @@ export default function ProfilePage() {
       .catch((err) => setError(err.message))
       .finally(() => setLoading(false));
   }, []);
+
+  // The form saved: show the server's updated copy and close the form.
+  function handleSaved(updated) {
+    setProfile(updated);
+    setEditing(false);
+  }
 
   if (loading) return <LoadingMessage text="Loading your profile..." />;
   if (error) return <ErrorMessage what="your profile" detail={error} />;
@@ -42,39 +51,57 @@ export default function ProfilePage() {
 
   return (
     <div className="mx-auto max-w-xl">
-      <h1 className="mb-4 text-3xl font-bold">My Profile</h1>
+      <div className="mb-4 flex items-center justify-between">
+        <h1 className="text-3xl font-bold">My Profile</h1>
+        {!editing && (
+          <button
+            type="button"
+            onClick={() => setEditing(true)}
+            className="rounded border border-stone-300 px-4 py-2 hover:bg-stone-50"
+          >
+            Edit
+          </button>
+        )}
+      </div>
 
-      <dl className="space-y-4 rounded-lg border border-stone-200 p-6">
-        <div>
-          <dt className="text-sm text-stone-500">Name</dt>
-          <dd>
-            {profile.firstName} {profile.lastName}
-          </dd>
-        </div>
-        <div>
-          <dt className="text-sm text-stone-500">Email</dt>
-          <dd>{profile.email}</dd>
-        </div>
-        <div>
-          <dt className="text-sm text-stone-500">Phone</dt>
-          <dd>{profile.phone || <NotAdded />}</dd>
-        </div>
-        <div>
-          <dt className="text-sm text-stone-500">Address</dt>
-          <dd>
-            {hasAddress ? (
-              <>
-                {profile.street && <div>{profile.street}</div>}
-                {cityLine && <div>{cityLine}</div>}
-              </>
-            ) : (
-              <NotAdded />
-            )}
-          </dd>
-        </div>
-      </dl>
+      {editing ? (
+        <ProfileForm
+          profile={profile}
+          onSaved={handleSaved}
+          onCancel={() => setEditing(false)}
+        />
+      ) : (
+        <dl className="space-y-4 rounded-lg border border-stone-200 p-6">
+          <div>
+            <dt className="text-sm text-stone-500">Name</dt>
+            <dd>
+              {profile.firstName} {profile.lastName}
+            </dd>
+          </div>
+          <div>
+            <dt className="text-sm text-stone-500">Email</dt>
+            <dd>{profile.email}</dd>
+          </div>
+          <div>
+            <dt className="text-sm text-stone-500">Phone</dt>
+            <dd>{profile.phone || <NotAdded />}</dd>
+          </div>
+          <div>
+            <dt className="text-sm text-stone-500">Address</dt>
+            <dd>
+              {hasAddress ? (
+                <>
+                  {profile.street && <div>{profile.street}</div>}
+                  {cityLine && <div>{cityLine}</div>}
+                </>
+              ) : (
+                <NotAdded />
+              )}
+            </dd>
+          </div>
+        </dl>
+      )}
 
-      {/* TODO (Phase 3): edit form for name, phone, address (#25). */}
       {/* TODO (Phase 5): order history (#42). */}
     </div>
   );
