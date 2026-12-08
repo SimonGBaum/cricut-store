@@ -8,9 +8,7 @@ import { useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
 import { useAuth } from "../context/AuthContext.jsx";
 import FormField from "../components/FormField.jsx";
-
-// The same loose email check the server uses (api/src/routes/auth.js).
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+import { EMAIL_PATTERN } from "../validation.js";
 
 // Returns the first problem with the form as a message, or "" if it looks OK.
 // These copy the server's rules and messages, so customers see them without

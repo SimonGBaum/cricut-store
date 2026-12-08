@@ -1,12 +1,13 @@
 // Profile routes, mounted at /api/users in app.js.
 // app.js puts requireLogin (#22) in front of this whole file, so every route
 // here can count on req.session.userId being set.
-// #24 adds GET /me. #25 adds PUT /me (name, phone, address). #26 and #27
-// add changing the email and password.
+// #24 adds GET /me. #25 adds PUT /me (name, phone, address). #26 adds
+// PUT /me/email. #27 adds changing the password.
 
 import { Router } from "express";
+import bcrypt from "bcryptjs";
 import { prisma } from "../db.js";
-import { cleanText, optionalText } from "../validation.js";
+import { cleanText, EMAIL_PATTERN, optionalText } from "../validation.js";
 
 const router = Router();
 
@@ -77,6 +78,77 @@ router.put("/me", async (req, res) => {
     // handler in app.js (500).
     throw err;
   }
+});
+
+// PUT /api/users/me/email: change the email the customer logs in with.
+// Body: { email, currentPassword }
+// Success: 200 with the updated user (never passwordHash).
+// The email is the login, so this asks for the current password too.
+// Otherwise anyone at a computer that was left logged in could switch the
+// email to their own and take over the account.
+router.put("/me/email", async (req, res) => {
+  const body = req.body ?? {};
+
+  // Same clean-up as register: trimmed and lower-cased.
+  const email = cleanText(body.email).toLowerCase();
+  // Passwords are never trimmed (same as login).
+  const currentPassword =
+    typeof body.currentPassword === "string" ? body.currentPassword : "";
+
+  if (!EMAIL_PATTERN.test(email)) {
+    return res
+      .status(400)
+      .json({ error: "Please enter a valid email address." });
+  }
+  if (!currentPassword) {
+    return res
+      .status(400)
+      .json({ error: "Please enter your current password." });
+  }
+
+  // This lookup needs passwordHash to check the password, so no `omit`.
+  const user = await prisma.user.findUnique({
+    where: { id: req.session.userId },
+  });
+  if (!user) {
+    return res.status(404).json({ error: "Account not found." });
+  }
+
+  // Check the password before looking at anyone else's account, so only the
+  // real owner can find out whether an email is already in use.
+  const passwordMatches = await bcrypt.compare(
+    currentPassword,
+    user.passwordHash,
+  );
+  if (!passwordMatches) {
+    // 400, not 401: in this app 401 means "please log in", and they are
+    // logged in. They just typed the wrong password.
+    return res
+      .status(400)
+      .json({ error: "Your current password is incorrect." });
+  }
+
+  // Is someone else already using this email? If the match is their own
+  // account (they typed their current email), that's fine: saving it again
+  // changes nothing.
+  const existing = await prisma.user.findUnique({ where: { email } });
+  if (existing && existing.id !== user.id) {
+    // 409 = "Conflict". Same message as register.
+    return res
+      .status(409)
+      .json({ error: "An account with that email already exists." });
+  }
+  // As with register, if two people grab the same email at the exact same
+  // moment, the @unique rule on User.email still blocks the second one. It
+  // just gets a 500 instead of this 409.
+
+  const updated = await prisma.user.update({
+    where: { id: user.id },
+    data: { email },
+    // Never send the hash to the browser.
+    omit: { passwordHash: true },
+  });
+  res.json(updated);
 });
 
 export default router;

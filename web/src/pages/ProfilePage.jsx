@@ -9,6 +9,7 @@ import { apiGet } from "../api.js";
 import LoadingMessage from "../components/LoadingMessage.jsx";
 import ErrorMessage from "../components/ErrorMessage.jsx";
 import ProfileForm from "../components/ProfileForm.jsx";
+import EmailForm from "../components/EmailForm.jsx";
 
 // Phone and address are optional, so new accounts don't have them yet.
 function NotAdded() {
@@ -21,6 +22,8 @@ export default function ProfilePage() {
   const [error, setError] = useState("");
   // true while the edit form is showing instead of the info card.
   const [editing, setEditing] = useState(false);
+  // true while the change-email form is open.
+  const [changingEmail, setChangingEmail] = useState(false);
 
   // Runs once when the page opens.
   useEffect(() => {
@@ -34,6 +37,12 @@ export default function ProfilePage() {
   function handleSaved(updated) {
     setProfile(updated);
     setEditing(false);
+  }
+
+  // The email changed: show the updated copy and close the form.
+  function handleEmailSaved(updated) {
+    setProfile(updated);
+    setChangingEmail(false);
   }
 
   if (loading) return <LoadingMessage text="Loading your profile..." />;
@@ -102,6 +111,26 @@ export default function ProfilePage() {
         </dl>
       )}
 
+      {/* Changing the login email needs the current password, so it gets
+          its own form instead of being part of Edit. */}
+      <section className="mt-8">
+        <h2 className="mb-4 text-xl font-semibold">Login email</h2>
+        {changingEmail ? (
+          <EmailForm
+            currentEmail={profile.email}
+            onSaved={handleEmailSaved}
+            onCancel={() => setChangingEmail(false)}
+          />
+        ) : (
+          <button
+            type="button"
+            onClick={() => setChangingEmail(true)}
+            className="rounded border border-stone-300 px-4 py-2 hover:bg-stone-50"
+          >
+            Change email
+          </button>
+        )}
+      </section>
       {/* TODO (Phase 5): order history (#42). */}
     </div>
   );
