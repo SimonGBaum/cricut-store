@@ -5,20 +5,9 @@
 import { Router } from "express";
 import bcrypt from "bcryptjs";
 import { prisma } from "../db.js";
+import { cleanText, EMAIL_PATTERN } from "../validation.js";
 
 const router = Router();
-
-// Turns a form value into a trimmed string. Anything that isn't a string
-// (a missing field, a number, an object) becomes "", so the checks below
-// only ever deal with strings.
-function cleanText(value) {
-  return typeof value === "string" ? value.trim() : "";
-}
-
-// A deliberately loose email check: "something@something.something" with no
-// spaces. Stricter patterns end up rejecting real addresses. The only true
-// test is sending an email, which is a later feature.
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 // POST /api/auth/register: create a customer account.
 // Body: { email, password, firstName, lastName }
