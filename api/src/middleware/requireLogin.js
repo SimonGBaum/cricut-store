@@ -8,8 +8,8 @@
 // or on every route in a file, from app.js:
 //  app.use("/api/orders", requireLogin, orderRoutes);
 //
-// Nothing uses it yet. Phase 3 (profile) and Phase 5 (orders) will, and
-// requireAdmin (#45) will build on it.
+// app.js puts it in front of every /api/users route (Phase 3 profile).
+// Phase 5 (orders) will use it too, and requireAdmin (#45) will build on it.
 
 // 401 = "Unauthorized": you need to log in first. (Logged in but not allowed,
 // like a customer opening an admin page, is 403. That's requireAdmin's job.)

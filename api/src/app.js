@@ -7,6 +7,8 @@ import express from "express";
 import healthRoutes from "./routes/health.js";
 import productRoutes from "./routes/products.js";
 import authRoutes from "./routes/auth.js";
+import userRoutes from "./routes/users.js";
+import { requireLogin } from "./middleware/requireLogin.js";
 import session from "express-session";
 import { PrismaSessionStore } from "./sessionStore.js";
 
@@ -55,7 +57,9 @@ app.use(
 app.use("/api/health", healthRoutes);
 app.use("/api/products", productRoutes);
 app.use("/api/auth", authRoutes);
-// TODO (Phase 3): app.use("/api/users", userRoutes);
+// Every /api/users route is for logged-in customers only, so requireLogin
+// guards the whole mount. Logged-out requests get a 401 and never reach users.js.
+app.use("/api/users", requireLogin, userRoutes);
 // TODO (Phase 5): app.use("/api/orders", orderRoutes);
 // TODO (Phase 6): app.use("/api/admin", adminRoutes);
 
