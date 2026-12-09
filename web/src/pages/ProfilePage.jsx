@@ -10,6 +10,7 @@ import LoadingMessage from "../components/LoadingMessage.jsx";
 import ErrorMessage from "../components/ErrorMessage.jsx";
 import ProfileForm from "../components/ProfileForm.jsx";
 import EmailForm from "../components/EmailForm.jsx";
+import PasswordForm from "../components/PasswordForm.jsx";
 
 // Phone and address are optional, so new accounts don't have them yet.
 function NotAdded() {
@@ -24,6 +25,8 @@ export default function ProfilePage() {
   const [editing, setEditing] = useState(false);
   // true while the change-email form is open.
   const [changingEmail, setChangingEmail] = useState(false);
+  // true while the change-password form is open.
+  const [changingPassword, setChangingPassword] = useState(false);
 
   // Runs once when the page opens.
   useEffect(() => {
@@ -131,6 +134,25 @@ export default function ProfilePage() {
           </button>
         )}
       </section>
+      {/* Also needs the current password, so it's separate from Edit too. */}
+      <section className="mt-8">
+        <h2 className="mb-4 text-xl font-semibold">Password</h2>
+        {changingPassword ? (
+          <PasswordForm
+            onSaved={() => setChangingPassword(false)}
+            onCancel={() => setChangingPassword(false)}
+          />
+        ) : (
+          <button
+            type="button"
+            onClick={() => setChangingPassword(true)}
+            className="rounded border border-stone-300 px-4 py-2 hover:bg-stone-50"
+          >
+            Change password
+          </button>
+        )}
+      </section>
+
       {/* TODO (Phase 5): order history (#42). */}
     </div>
   );

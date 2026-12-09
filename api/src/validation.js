@@ -20,3 +20,18 @@ export function optionalText(value) {
 // spaces. Stricter patterns end up rejecting real addresses. The only true
 // test is sending an email, which is a later feature.
 export const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+// The password rules, shared by register (auth.js) and change password
+// (users.js) so the two can't drift apart. Returns the problem as a
+// message, or "" when the password is OK.
+export function passwordProblem(password) {
+  if (password.length < 8) {
+    return "Password must be at least 8 characters.";
+  }
+  // bcrypt ignores everything after 72 bytes, so a longer password would
+  // only *look* stronger. Better to say so up front.
+  if (password.length > 72) {
+    return "Password must be 72 characters or fewer.";
+  }
+  return "";
+}
