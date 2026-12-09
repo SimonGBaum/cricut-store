@@ -8,7 +8,7 @@ import { useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
 import { useAuth } from "../context/AuthContext.jsx";
 import FormField from "../components/FormField.jsx";
-import { EMAIL_PATTERN } from "../validation.js";
+import { EMAIL_PATTERN, passwordProblem } from "../validation.js";
 
 // Returns the first problem with the form as a message, or "" if it looks OK.
 // These copy the server's rules and messages, so customers see them without
@@ -21,11 +21,9 @@ function findProblem(form) {
   if (!EMAIL_PATTERN.test(form.email.trim())) {
     return "Please enter a valid email address.";
   }
-  if (form.password.length < 8) {
-    return "Password must be at least 8 characters.";
-  }
-  if (form.password.length > 72) {
-    return "Password must be 72 characters or fewer.";
+  const problem = passwordProblem(form.password);
+  if (problem) {
+    return problem;
   }
   // Only the browser knows about "confirm password". It's never sent.
   if (form.password !== form.confirmPassword) {

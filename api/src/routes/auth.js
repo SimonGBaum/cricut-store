@@ -5,7 +5,7 @@
 import { Router } from "express";
 import bcrypt from "bcryptjs";
 import { prisma } from "../db.js";
-import { cleanText, EMAIL_PATTERN } from "../validation.js";
+import { cleanText, EMAIL_PATTERN, passwordProblem } from "../validation.js";
 
 const router = Router();
 
@@ -30,17 +30,9 @@ router.post("/register", async (req, res) => {
       .status(400)
       .json({ error: "Please enter a valid email address." });
   }
-  if (password.length < 8) {
-    return res
-      .status(400)
-      .json({ error: "Password must be at least 8 characters." });
-  }
-  // bcrypt ignores everything after 72 bytes, so a longer password would
-  // only *look* stronger. Better to say so up front.
-  if (password.length > 72) {
-    return res
-      .status(400)
-      .json({ error: "Password must be 72 characters or fewer." });
+  const problem = passwordProblem(password);
+  if (problem) {
+    return res.status(400).json({ error: problem });
   }
 
   const existing = await prisma.user.findUnique({ where: { email } });

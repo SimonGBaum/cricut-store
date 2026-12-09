@@ -2,12 +2,17 @@
 // app.js puts requireLogin (#22) in front of this whole file, so every route
 // here can count on req.session.userId being set.
 // #24 adds GET /me. #25 adds PUT /me (name, phone, address). #26 adds
-// PUT /me/email. #27 adds changing the password.
+// PUT /me/email. #27 adds PUT /me/password.
 
 import { Router } from "express";
 import bcrypt from "bcryptjs";
 import { prisma } from "../db.js";
-import { cleanText, EMAIL_PATTERN, optionalText } from "../validation.js";
+import {
+  cleanText,
+  EMAIL_PATTERN,
+  optionalText,
+  passwordProblem,
+} from "../validation.js";
 
 const router = Router();
 
@@ -149,6 +154,65 @@ router.put("/me/email", async (req, res) => {
     omit: { passwordHash: true },
   });
   res.json(updated);
+});
+
+// PUT /api/users/me/password: change the password.
+// Body: { currentPassword, newPassword }
+// Success: 200 with { ok: true }. Nothing else is sent back: the profile
+// didn't change, and a password (or its hash) never goes to the browser.
+// Like changing the email, this asks for the current password first, so
+// someone at a computer that was left logged in can't lock the owner out.
+router.put("/me/password", async (req, res) => {
+  const body = req.body ?? {};
+
+  // Passwords are never trimmed (same as register and login).
+  const currentPassword =
+    typeof body.currentPassword === "string" ? body.currentPassword : "";
+  const newPassword =
+    typeof body.newPassword === "string" ? body.newPassword : "";
+
+  if (!currentPassword) {
+    return res
+      .status(400)
+      .json({ error: "Please enter your current password." });
+  }
+
+  // Same rules and messages as register.
+  const problem = passwordProblem(newPassword);
+  if (problem) {
+    return res.status(400).json({ error: problem });
+  }
+
+  // This lookup needs passwordHash to check the password, so no `omit`.
+  const user = await prisma.user.findUnique({
+    where: { id: req.session.userId },
+  });
+  if (!user) {
+    return res.status(404).json({ error: "Account not found." });
+  }
+
+  const passwordMatches = await bcrypt.compare(
+    currentPassword,
+    user.passwordHash,
+  );
+  if (!passwordMatches) {
+    // 400, not 401, for the same reason as the email route: they ARE
+    // logged in, they just typed the wrong password.
+    return res
+      .status(400)
+      .json({ error: "Your current password is incorrect." });
+  }
+
+  // Same cost (10) as register.
+  const passwordHash = await bcrypt.hash(newPassword, 10);
+  await prisma.user.update({
+    where: { id: user.id },
+    data: { passwordHash },
+  });
+
+  // This browser stays logged in. Other devices do too for now; logging
+  // them out after a password change is a possible later improvement.
+  res.json({ ok: true });
 });
 
 export default router;
