@@ -17,7 +17,7 @@ const CartContext = createContext(null);
 const MAX_QUANTITY = 99;
 
 // Turns anything (a number, "3", "", "abc") into a whole number from 1 to 99.
-function clampQuantity(quantity) {
+export function clampQuantity(quantity) {
   const whole = Math.floor(Number(quantity));
   if (!Number.isFinite(whole) || whole < 1) return 1;
   return Math.min(whole, MAX_QUANTITY);
