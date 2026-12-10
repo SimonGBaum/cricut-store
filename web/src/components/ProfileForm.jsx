@@ -7,6 +7,7 @@
 import { useState } from "react";
 import { apiSend } from "../api.js";
 import FormField from "./FormField.jsx";
+import FormMessage from "./FormMessage.jsx";
 
 // The database stores an empty optional field as null, but a text box needs
 // a string. (Given null, React treats the box as "uncontrolled" and warns.)
@@ -128,15 +129,7 @@ export default function ProfileForm({ profile, onSaved, onCancel }) {
         />
       </div>
 
-      {/* TODO (Phase 3): friendlier success and error messages (#28). */}
-      {error && (
-        <p
-          role="alert"
-          className="rounded border border-red-200 bg-red-50 p-3 text-sm text-red-700"
-        >
-          {error}
-        </p>
-      )}
+      <FormMessage>{error}</FormMessage>
 
       <div className="flex gap-3">
         <button
