@@ -20,6 +20,13 @@ export default function NavBar() {
     navigate("/");
   }
 
+  // What screen readers hear for the Cart link: "Cart, empty",
+  // "Cart, 1 item", or "Cart, 3 items".
+  const cartLabel =
+    itemCount === 0
+      ? "Cart, empty"
+      : `Cart, ${itemCount} ${itemCount === 1 ? "item" : "items"}`;
+
   // TODO (Phase 7): collapse these links behind a "Menu" button on small screens.
   return (
     <header className="border-b border-stone-200 bg-white">
@@ -37,11 +44,16 @@ export default function NavBar() {
 
         <SearchBar />
 
-        <Link to="/cart" className={linkClass}>
+        {/* The badge only shows when something is in the cart.
+            aria-label is what screen readers say for the link instead of
+            its visible text, so they hear "Cart, 3 items", not "Cart 3". */}
+        <Link to="/cart" className={linkClass} aria-label={cartLabel}>
           Cart
-          <span className="ml-1 rounded-full bg-rose-600 px-2 py-0.5 text-xs text-white">
-            {itemCount}
-          </span>
+          {itemCount > 0 && (
+            <span className="ml-1 rounded-full bg-rose-600 px-2 py-0.5 text-xs text-white">
+              {itemCount}
+            </span>
+          )}
         </Link>
         <Link to="/checkout" className={linkClass}>
           Checkout
@@ -55,7 +67,11 @@ export default function NavBar() {
               <Link to="/profile" className={linkClass}>
                 Profile
               </Link>
-              <button type="button" onClick={handleLogout} className={linkClass}>
+              <button
+                type="button"
+                onClick={handleLogout}
+                className={linkClass}
+              >
                 Logout
               </button>
             </>
