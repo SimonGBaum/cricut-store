@@ -8,7 +8,7 @@ import { formatPrice } from "../formatPrice.js";
 import { useCart } from "../context/CartContext.jsx";
 import FormField from "./FormField.jsx";
 
-export default function CartLine({ item }) {
+export default function CartLine({ item, unavailable = false }) {
   const { changeQuantity, removeItem } = useCart();
   // A unique id for this line's quantity box. Every line has a box, so a
   // fixed id like "quantity" would repeat, and the labels would point at
@@ -33,6 +33,35 @@ export default function CartLine({ item }) {
   }
 
   const productLink = `/products/${item.productId}`;
+
+  // The product was hidden or removed from the shop: show it greyed out with
+  // only a Remove button. No link (its page would say "not found") and no
+  // quantity or total (it can't be bought).
+  if (unavailable) {
+    return (
+      <li className="flex gap-4 py-4">
+        <img
+          src={item.imageUrl}
+          alt=""
+          className="h-24 w-24 rounded border border-stone-200 object-cover opacity-50 grayscale"
+        />
+        <div className="flex-1">
+          <p className="font-semibold text-stone-500">{item.name}</p>
+          <p className="text-sm font-medium text-red-700">
+            No longer available
+          </p>
+          <button
+            type="button"
+            onClick={() => removeItem(item.lineId)}
+            aria-label={`Remove ${item.name} from cart`}
+            className="mt-2 text-sm text-rose-600 underline hover:text-rose-700"
+          >
+            Remove
+          </button>
+        </div>
+      </li>
+    );
+  }
 
   return (
     <li className="flex gap-4 py-4">

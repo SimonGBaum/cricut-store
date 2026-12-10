@@ -121,6 +121,31 @@ export function CartProvider({ children }) {
     setItems([]);
   }
 
+  // Updates every line's price to the shop's current price (#35).
+  // products is the list from GET /api/products. Lines whose product isn't
+  // in the list are left alone; CartPage marks them "No longer available".
+  // Returns true if any price changed, so the page can say so.
+  function syncPrices(products) {
+    // A Map finds a product by id directly, instead of searching the whole
+    // list for every line.
+    const byId = new Map(products.map((product) => [product.id, product]));
+    const priceChanged = (item) => {
+      const product = byId.get(item.productId);
+      return product !== undefined && product.priceCents !== item.priceCents;
+    };
+
+    if (!items.some(priceChanged)) return false;
+
+    setItems((current) =>
+      current.map((item) =>
+        priceChanged(item)
+          ? { ...item, priceCents: byId.get(item.productId).priceCents }
+          : item,
+      ),
+    );
+    return true;
+  }
+
   // Worked out from items on every render, so they can never be out of date.
   const itemCount = items.reduce((total, item) => total + item.quantity, 0);
   const subtotalCents = items.reduce(
@@ -136,6 +161,7 @@ export function CartProvider({ children }) {
     removeItem,
     changeQuantity,
     clearCart,
+    syncPrices,
   };
 
   return <CartContext.Provider value={value}>{children}</CartContext.Provider>;
