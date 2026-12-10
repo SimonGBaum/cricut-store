@@ -6,6 +6,7 @@ import { useState } from "react";
 import { apiSend } from "../api.js";
 import { EMAIL_PATTERN } from "../validation.js";
 import FormField from "./FormField.jsx";
+import FormMessage from "./FormMessage.jsx";
 
 // Returns the first problem with the form as a message, or "" if it looks OK.
 // Same rules and messages as the server, plus one the server doesn't need.
@@ -88,15 +89,7 @@ export default function EmailForm({ currentEmail, onSaved, onCancel }) {
         onChange={handleChange}
       />
 
-      {/* TODO (Phase 3): friendlier success and error messages (#28). */}
-      {error && (
-        <p
-          role="alert"
-          className="rounded border border-red-200 bg-red-50 p-3 text-sm text-red-700"
-        >
-          {error}
-        </p>
-      )}
+      <FormMessage>{error}</FormMessage>
 
       <div className="flex gap-3">
         <button

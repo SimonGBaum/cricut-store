@@ -11,6 +11,7 @@ import ErrorMessage from "../components/ErrorMessage.jsx";
 import ProfileForm from "../components/ProfileForm.jsx";
 import EmailForm from "../components/EmailForm.jsx";
 import PasswordForm from "../components/PasswordForm.jsx";
+import FormMessage from "../components/FormMessage.jsx";
 
 // Phone and address are optional, so new accounts don't have them yet.
 function NotAdded() {
@@ -27,6 +28,8 @@ export default function ProfilePage() {
   const [changingEmail, setChangingEmail] = useState(false);
   // true while the change-password form is open.
   const [changingPassword, setChangingPassword] = useState(false);
+  // success message shown after a save. Cleared when any form opens.
+  const [notice, setNotice] = useState("");
 
   // Runs once when the page opens.
   useEffect(() => {
@@ -40,12 +43,20 @@ export default function ProfilePage() {
   function handleSaved(updated) {
     setProfile(updated);
     setEditing(false);
+    setNotice("Your profile was saved.");
   }
 
   // The email changed: show the updated copy and close the form.
   function handleEmailSaved(updated) {
     setProfile(updated);
     setChangingEmail(false);
+    setNotice("Your email was changed. Use it next time you log in.");
+  }
+
+  // The password changed: nothing on the page to update, just close the form.
+  function handlePasswordSaved() {
+    setChangingPassword(false);
+    setNotice("Your password was changed.");
   }
 
   if (loading) return <LoadingMessage text="Loading your profile..." />;
@@ -68,13 +79,20 @@ export default function ProfilePage() {
         {!editing && (
           <button
             type="button"
-            onClick={() => setEditing(true)}
+            onClick={() => {
+              setNotice("");
+              setEditing(true);
+            }}
             className="rounded border border-stone-300 px-4 py-2 hover:bg-stone-50"
           >
             Edit
           </button>
         )}
       </div>
+
+      <FormMessage kind="success" className="mb-4">
+        {notice}
+      </FormMessage>
 
       {editing ? (
         <ProfileForm
@@ -127,7 +145,10 @@ export default function ProfilePage() {
         ) : (
           <button
             type="button"
-            onClick={() => setChangingEmail(true)}
+            onClick={() => {
+              setNotice("");
+              setChangingEmail(true);
+            }}
             className="rounded border border-stone-300 px-4 py-2 hover:bg-stone-50"
           >
             Change email
@@ -139,13 +160,16 @@ export default function ProfilePage() {
         <h2 className="mb-4 text-xl font-semibold">Password</h2>
         {changingPassword ? (
           <PasswordForm
-            onSaved={() => setChangingPassword(false)}
+            onSaved={handlePasswordSaved}
             onCancel={() => setChangingPassword(false)}
           />
         ) : (
           <button
             type="button"
-            onClick={() => setChangingPassword(true)}
+            onClick={() => {
+              setNotice("");
+              setChangingPassword(true);
+            }}
             className="rounded border border-stone-300 px-4 py-2 hover:bg-stone-50"
           >
             Change password
