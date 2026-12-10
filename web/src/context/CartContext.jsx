@@ -7,8 +7,9 @@
 // note adds up on one line, and a different note gets its own line.
 // Name, price, and image are copied in for display. The server re-checks
 // prices at checkout.
+// The cart is saved in localStorage (key "cart"), so it survives a refresh.
 
-import { createContext, useContext, useState } from "react";
+import { createContext, useContext, useEffect, useState } from "react";
 
 const CartContext = createContext(null);
 
@@ -22,9 +23,56 @@ function clampQuantity(quantity) {
   return Math.min(whole, MAX_QUANTITY);
 }
 
+// The localStorage key the cart is saved under.
+const STORAGE_KEY = "cart";
+
+// True if a saved line has every field the cart needs, with the right types.
+// localStorage can be edited by hand in devtools, or left over from an older
+// version of the site, so don't trust it.
+function isValidLine(line) {
+  return (
+    line !== null &&
+    typeof line === "object" &&
+    typeof line.lineId === "string" &&
+    Number.isInteger(line.productId) &&
+    typeof line.name === "string" &&
+    Number.isInteger(line.priceCents) &&
+    typeof line.imageUrl === "string" &&
+    Number.isInteger(line.quantity) &&
+    typeof line.personalization === "string"
+  );
+}
+
+// Reads the saved cart. Anything missing or broken gives an empty cart
+// instead of crashing the whole site.
+function loadCart() {
+  try {
+    // getItem gives null if nothing is saved, and JSON.parse(null) is null.
+    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
+    if (!Array.isArray(saved)) return [];
+    return saved
+      .filter(isValidLine)
+      .map((line) => ({ ...line, quantity: clampQuantity(line.quantity) }));
+  } catch {
+    // Not valid JSON (e.g. "{oops"), or storage is blocked.
+    return [];
+  }
+}
+
 export function CartProvider({ children }) {
-  // TODO (Phase 4): save to localStorage and load it on start (#30).
-  const [items, setItems] = useState([]);
+  // Loads the saved cart once, on the first render. Passing the function
+  // itself (loadCart, not loadCart()) means it isn't re-read on every render.
+  const [items, setItems] = useState(loadCart);
+
+  // Saves the cart whenever it changes.
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
+    } catch {
+      // Storage is full or blocked (some private browsing modes). The cart
+      // still works for this visit; it just won't survive a refresh.
+    }
+  }, [items]);
 
   // Adds a product. If the same product with the same note is already in
   // the cart, adds to that line's quantity instead.
