@@ -139,7 +139,7 @@ The **schema** is the list of tables (Prisma calls them **models**) and their co
 | Model | What it holds | Notable fields |
 |---|---|---|
 | `User` | Customer and admin accounts (used from Phase 2) | `email` is `@unique` (no two accounts share one). `passwordHash` stores a scrambled version of the password, never the real one. `role` is `"customer"` or `"admin"`. Address fields are optional (`String?`) and pre-fill checkout. |
-| `Product` | Things for sale | `priceCents` is a whole number of cents. `isActive` hides a product without deleting it. `allowsPersonalization` will show a notes box in Phase 4. |
+| `Product` | Things for sale | `priceCents` is a whole number of cents. `isActive` hides a product without deleting it. `allowsPersonalization` shows a personalization box on the product page (#32). `isFeatured` puts the product in the home page's "Featured" section (#9); the shop owner picks which ones in her content sheet (#88). |
 | `Order` | One checkout (Phase 5) | `userId` links to a User. `status` is a plain string like `"Received"`. `ship*` fields are a *copy* of the address at order time. |
 | `OrderItem` | One line in an order | Links to an Order and a Product. `productName` and `priceCents` are *copies* taken at order time. |
 | `Session` | Login sessions (Phase 2, #23), written by `src/sessionStore.js` | `sid` is the session ID from the cookie. `data` is the whole session as a JSON string (it holds `userId`). `expiresAt` moves 7 days ahead on each visit. No link to `User`. Deleting a row in Prisma Studio logs that person out. |
@@ -152,13 +152,13 @@ Field syntax in one line: `priceCents Int` means "a column named priceCents hold
 
 ### Migrations
 
-A **migration** is a saved, step-by-step change to the database structure, kept as a `.sql` file in `prisma/migrations/`. The first one (`..._init`) creates all four tables, and `..._add_sessions` (Phase 2) adds the `Session` table. Migrations are committed to git, so any computer can rebuild the exact same database structure by running `npm run db:migrate`.
+A **migration** is a saved, step-by-step change to the database structure, kept as a `.sql` file in `prisma/migrations/`. The first one (`..._init`) creates all four tables, `..._add_sessions` (Phase 2) adds the `Session` table, and `..._add_is_featured` (#9) adds `Product.isFeatured`. Migrations are committed to git, so any computer can rebuild the exact same database structure by running `npm run db:migrate`.
 
 `migration_lock.toml` just records that we use SQLite. Leave it alone.
 
 ### `prisma/seed.js`
 
-**Seeding** means filling the database with starter data. This script deletes existing products and order items, then creates 5 sample products. It's safe to run again and again while developing. **Don't** run it on a real shop's database, because it deletes products.
+**Seeding** means filling the database with starter data. This script deletes existing products and order items, then creates 5 sample products (the Tumbler and the Wood Sign are `isFeatured: true`). Reseeding gives the products new ids, so a cart saved in the browser shows its old lines as "No longer available". It's safe to run again and again while developing. **Don't** run it on a real shop's database, because it deletes products.
 
 ### Prisma Studio
 
@@ -233,7 +233,7 @@ After that, `login`, `register`, and `logout` keep `user` up to date themselves,
 
 | File | URL | What it does now | Built by |
 |---|---|---|---|
-| `HomePage.jsx` | `/` | Fetches `/api/products`, shows loading/error messages and a grid of `ProductCard`s. | Phase 1 adds featured + category filters |
+| `HomePage.jsx` | `/` | Fetches `/api/products`, shows loading/error messages and a grid of `ProductCard`s, with `CategoryFilter` buttons above it (the choice is kept in `?category=`). Products with `isFeatured` also show in a **Featured** `<section aria-labelledby="featured-heading">` at the top (#9), and an "All products" `<h2>` then labels the full grid, so screen readers don't file it under "Featured". `showFeatured` hides both while loading, on an error, when a category is chosen, or when nothing is featured (so there's never an empty heading). Featured products appear in both grids on purpose. | Phase 1 (#7, #9) |
 | `ProductPage.jsx` | `/products/:id` | Reads `id` from the URL with `useParams`, fetches that product, shows it. When `product.allowsPersonalization` is true, the form starts with an optional **Personalization** `<textarea>` (#32): up to `MAX_NOTE_LENGTH` (500) characters, enforced by `maxLength`, with a hint and an `N/500` counter. It's wired up by hand (`htmlFor`/`id`, `aria-describedby`) because `FormField` only makes `<input>`s. Products that don't allow personalization show no box. A small `<form noValidate>` has a **Quantity** box (`FormField`, `type="number"`, 1–99) and an **Add to cart** button, so pressing Enter in the box adds too (#31). The quantity is kept as text, so the box can be empty while typing. `handleAdd` tidies it with `clampQuantity` (shared from `CartContext`: empty becomes 1, 150 becomes 99), trims the note (so "Emma" and "Emma " merge into one line), calls `addItem(product, amount, trimmedNote)`, puts the tidied number back in the box, clears the note, and shows a green `FormMessage` (`role="status"`) saying "Added N to your cart." (or "... with your note.") with a **View cart** link. The same product with different notes becomes separate cart lines. The `useEffect` on `[id]` resets the quantity, the note, and the message when you go to another product, because React reuses the same page component. Known quirk: if a line is already near 99, the message still says the full amount added, even though the line stops at 99. The cart page shows the real number. | Phase 1 polish |
 | `SearchPage.jsx` | `/search?q=` | Reads `q` with `useSearchParams`, fetches all products, keeps ones whose name/description/category contain `q` (case-insensitive). | Phase 1 empty-results polish |
 | `LoginPage.jsx` | `/login` | Email + password form. Calls `login()` from `useAuth()`. Shows the server's message (e.g. "Email or password is incorrect.") in a red box. On success, goes to `location.state.from` (set by `RequireLogin`, #21) or `/`. The "Create an account" link passes that state along. | Phase 2 (#19) |
@@ -397,6 +397,9 @@ Search the code for `TODO (Phase` to find every marked spot.
 5. Call it from a page with `apiGet("/api/products/categories")`.
 
 ### Add a field to a table (example: `isFeatured` on Product)
+
+This is how `isFeatured` was added in #9. Follow the same steps for any new field.
+
 
 1. In `api/prisma/schema.prisma`, inside `model Product`, add: `isFeatured Boolean @default(false)`.
 2. Run `npm run db:migrate`. When asked for a name, type `add-is-featured`. This creates a new folder in `prisma/migrations/`, updates `dev.db`, and regenerates the client.

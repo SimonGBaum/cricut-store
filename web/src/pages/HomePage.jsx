@@ -1,6 +1,8 @@
 // The home page ("/"): loads every product from GET /api/products and shows
 // them in a grid of ProductCards, with CategoryFilter buttons above the grid.
 // The chosen category is kept in the URL (?category=Shirts). Uses api.js to fetch.
+// Products with isFeatured show in a "Featured" section above the filter, unless a
+// category is chosen.
 
 import { useEffect, useState } from "react";
 import { apiGet } from "../api.js";
@@ -21,6 +23,9 @@ export default function HomePage() {
   const shown = selected
     ? products.filter((product) => product.category === selected)
     : products;
+  // Products picked for the top of the page (#9). Only shown on "All".
+  const featured = products.filter((product) => product.isFeatured);
+  const showFeatured = !loading && !error && !selected && featured.length > 0;
 
   function chooseCategory(category) {
     // Empty category means "All", so remove ?category= from the URL.
@@ -35,10 +40,24 @@ export default function HomePage() {
       .finally(() => setLoading(false));
   }, []);
 
-  // TODO (Phase 1): "Featured" section.
   return (
     <div>
       <h1 className="mb-6 text-3xl font-bold">Handmade Cricut Creations</h1>
+      {showFeatured && (
+        <section aria-labelledby="featured-heading" className="mb-10">
+          <h2 id="featured-heading" className="mb-4 text-2xl font-semibold">
+            Featured
+          </h2>
+          <div className="grid grid-cols-2 gap-4 md:grid-cols-3">
+            {featured.map((product) => (
+              <ProductCard key={product.id} product={product} />
+            ))}
+          </div>
+        </section>
+      )}
+      {showFeatured && (
+        <h2 className="mb-4 text-2xl font-semibold">All products</h2>
+      )}
       {!loading && !error && (
         <CategoryFilter
           categories={categories}
