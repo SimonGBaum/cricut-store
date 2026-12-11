@@ -12,6 +12,7 @@ const products = [
     imageUrl: "/images/products/teacher-tumbler.svg",
     category: "Tumblers",
     allowsPersonalization: true,
+    isFeatured: true,
   },
   {
     name: "Mama Bear T-Shirt",
@@ -35,6 +36,7 @@ const products = [
     imageUrl: "/images/products/family-sign.svg",
     category: "Signs",
     allowsPersonalization: true,
+    isFeatured: true,
   },
   {
     name: "Personalized Tote Bag",

@@ -43,6 +43,9 @@ model Product {
   // Hide a product without deleting it (old orders still point to it).
   isActive              Boolean  @default(true)
   allowsPersonalization Boolean  @default(false)
+  // Show in the "Featured" section at the top of the home page (#9).
+  // Which products are featured comes from the shop owner's sheet (#88).
+  isFeatured            Boolean  @default(false)
   createdAt             DateTime @default(now())
   updatedAt             DateTime @updatedAt
 
