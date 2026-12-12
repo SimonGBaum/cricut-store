@@ -135,14 +135,15 @@ Prisma 7 (the current version) generates its client as TypeScript files in `src/
 
 ### `prisma/schema.prisma`
 
-The **schema** is the list of tables (Prisma calls them **models**) and their columns (**fields**). All four MVP tables exist already, plus the `Session` table added in Phase 2, so later phases mostly *use* them rather than create them.
+The **schema** is the list of tables (Prisma calls them **models**) and their columns (**fields**). All four MVP tables exist already, plus the `Session` table added in Phase 2 and the `Photo` library added in #82, so later phases mostly *use* them rather than create them.
 
 | Model | What it holds | Notable fields |
 |---|---|---|
 | `User` | Customer and admin accounts (used from Phase 2) | `email` is `@unique` (no two accounts share one). `passwordHash` stores a scrambled version of the password, never the real one. `role` is `"customer"` or `"admin"`. Address fields are optional (`String?`) and pre-fill checkout. |
-| `Product` | Things for sale | `priceCents` is a whole number of cents. `isActive` hides a product without deleting it. `allowsPersonalization` shows a personalization box on the product page (#32). `isFeatured` puts the product in the home page's "Featured" section (#9); the shop owner picks which ones in her content sheet (#88). |
+| `Product` | Things for sale | `priceCents` is a whole number of cents. `isActive` hides a product without deleting it. `allowsPersonalization` shows a personalization box on the product page (#32). `isFeatured` puts the product in the home page's "Featured" section (#9); the shop owner picks which ones in her content sheet (#88). `photoId` (optional, #82) links to one `Photo`; until every product has one, `imageUrl` (the placeholder SVG) is the fallback (#86). |
 | `Order` | One checkout (Phase 5) | `userId` links to a User. `status` is a plain string like `"Received"`. `ship*` fields are a *copy* of the address at order time. |
 | `OrderItem` | One line in an order | Links to an Order and a Product. `productName` and `priceCents` are *copies* taken at order time. |
+| `Photo` | The shared photo library (#82), used by the examples gallery (#85) and as product pictures (#86) | `fileKey` is `@unique` and is the folder name under `api/uploads/photos/<fileKey>/`, which holds `master.jpg`, `large.webp` and `thumb.webp` made by `processPhoto()` in `src/images.js` (#81). `width`/`height` are the master's size, which `processPhoto` returns. `altText` is for screen readers. `category` (optional) and `sortOrder` (lower first) arrange the gallery. `isActive` hides a photo without deleting it, like Product. `products` lists the products using it: one photo can be on several products, a product has at most one photo. Deleting a photo sets those products' `photoId` to `null` (`ON DELETE SET NULL`), so they fall back to `imageUrl`. |
 | `Session` | Login sessions (Phase 2, #23), written by `src/sessionStore.js` | `sid` is the session ID from the cookie. `data` is the whole session as a JSON string (it holds `userId`). `expiresAt` moves 7 days ahead on each visit. No link to `User`. Deleting a row in Prisma Studio logs that person out. |
 
 Field syntax in one line: `priceCents Int` means "a column named priceCents holding whole numbers." A `?` means it can be empty. `@default(...)` fills it in automatically. `@updatedAt` refreshes the time on every change. Lines like `user User @relation(...)` connect tables. They're not real columns, but they let Prisma fetch related rows (e.g. an order *with* its items).
@@ -153,7 +154,7 @@ Field syntax in one line: `priceCents Int` means "a column named priceCents hold
 
 ### Migrations
 
-A **migration** is a saved, step-by-step change to the database structure, kept as a `.sql` file in `prisma/migrations/`. The first one (`..._init`) creates all four tables, `..._add_sessions` (Phase 2) adds the `Session` table, and `..._add_is_featured` (#9) adds `Product.isFeatured`. Migrations are committed to git, so any computer can rebuild the exact same database structure by running `npm run db:migrate`.
+A **migration** is a saved, step-by-step change to the database structure, kept as a `.sql` file in `prisma/migrations/`. The first one (`..._init`) creates all four tables, `..._add_sessions` (Phase 2) adds the `Session` table, `..._add_is_featured` (#9) adds `Product.isFeatured`, and `..._add_photo_model` (#82) adds the `Photo` table and `Product.photoId`. Migrations are committed to git, so any computer can rebuild the exact same database structure by running `npm run db:migrate`.
 
 `migration_lock.toml` just records that we use SQLite. Leave it alone.
 

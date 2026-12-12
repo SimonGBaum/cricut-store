@@ -46,6 +46,10 @@ model Product {
   // Show in the "Featured" section at the top of the home page (#9).
   // Which products are featured comes from the shop owner's sheet (#88).
   isFeatured            Boolean  @default(false)
+  // The product's picture from the photo library (#82). Optional: until every
+  // product has one, imageUrl (the placeholder SVG) is shown instead (#86).
+  photoId               Int?
+  photo                 Photo?   @relation(fields: [photoId], references: [id])
   createdAt             DateTime @default(now())
   updatedAt             DateTime @updatedAt
 
@@ -97,4 +101,31 @@ model Session {
   data      String
   // When the session runs out. Expired rows are ignored, then deleted.
   expiresAt DateTime
+}
+
+// The shared photo library (#82). Used by the examples gallery (#85) and as
+// product pictures (#86). The files themselves live on disk, made by
+// processPhoto() in src/images.js (#81):
+//  api/uploads/photos/<fileKey>/master.jpg, large.webp, thumb.webp
+model Photo {
+  id        Int      @id @default(autoincrement())
+  title     String
+  // Describes the photo for screen readers, e.g. "Pink tumbler with the name Emma".
+  altText   String
+  // Optional grouping for the gallery, e.g. "Tumblers" or "Shirts".
+  category  String?
+  // Lower numbers show first in the gallery.
+  sortOrder Int      @default(0)
+  // Hide a photo without deleting it, same as Product.
+  isActive  Boolean  @default(true)
+  // The photo's folder name under api/uploads/photos/. Unique, so two rows
+  // can never point at the same files.
+  fileKey   String   @unique
+  // Size of master.jpg in pixels (processPhoto returns these).
+  width     Int
+  height    Int
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  products Product[]
 }
