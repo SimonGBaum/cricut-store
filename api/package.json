@@ -8,6 +8,7 @@
     "db:migrate": "prisma migrate dev && prisma generate",
     "db:seed": "prisma db seed",
     "db:studio": "prisma studio --port 5555 --url \"file://$PWD/prisma/dev.db\"",
+    "photos:import": "node --env-file=.env scripts/import-photos.js",
     "postinstall": "prisma generate"
   },
   "dependencies": {

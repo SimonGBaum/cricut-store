@@ -12,7 +12,8 @@
     "start": "npm run start --workspace api",
     "db:migrate": "npm run db:migrate --workspace api",
     "db:seed": "npm run db:seed --workspace api",
-    "db:studio": "npm run db:studio --workspace api"
+    "db:studio": "npm run db:studio --workspace api",
+    "photos:import": "npm run photos:import --workspace api --"
   },
   "devDependencies": {
     "concurrently": "^10.1.0"

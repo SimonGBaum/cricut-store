@@ -11,11 +11,29 @@ import userRoutes from "./routes/users.js";
 import { requireLogin } from "./middleware/requireLogin.js";
 import session from "express-session";
 import { PrismaSessionStore } from "./sessionStore.js";
+import { UPLOADS_DIR } from "./photoFiles.js";
 
 export const app = express();
 
 // Turns JSON request bodies into `req.body` objects.
 app.use(express.json());
+
+// ---- Photo files ----
+// Serves api/uploads/ at /uploads, e.g. /uploads/photos/img_0116/thumb.webp.
+// It sits above the sessions on purpose: images don't need a login, and
+// skipping the session lookup saves a database read for every picture.
+// A photo's files never change once written (a replaced photo gets a new
+// fileKey, #87), so browsers may keep them for a year without asking again.
+app.use(
+  "/uploads",
+  express.static(UPLOADS_DIR, { maxAge: "365d", immutable: true, index: false }),
+);
+// A missing photo is a plain 404. Without this, production would answer
+// with the React page instead.
+app.use("/uploads", (req, res) => {
+  res.status(404).end();
+});
+
 // ---- Login sessions ----
 // express-session gives every request a `req.session` object. When a route
 // saves something on it (login saves `userId`), the browser gets a cookie

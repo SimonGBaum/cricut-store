@@ -278,17 +278,21 @@ Keep it to **four tables** for the MVP. Use plain strings instead of enums for s
 
 ## 8. Product Images
 
-**MVP (simplest):**
-- Photos live in `web/public/images/products/` and are committed to git.
-- Each product row stores the image path in `imageUrl`.
-- Products are added through `prisma/seed.js` or Prisma Studio.
-- **Every image gets `alt` text** (use the product name).
-- Resize photos before adding them (around 1200px on the long side, JPG or WebP) so pages load fast.
+**The photo library (decided, #81–#86):**
+- Photos are imported into one shared library, the `Photo` table. The same library feeds the examples Gallery (#85) and the product pictures (#86).
+- **Import:** `npm run photos:import -- "<folder>"` takes iPhone HEICs as they are (or JPEG, PNG, WebP), so nobody has to resize or convert anything by hand.
+- Each photo becomes three files in `api/uploads/photos/<fileKey>/`:
+  - `master.jpg`: up to 3000px, kept so other sizes can be made later.
+  - `large.webp`: 1600px, for the enlarged view and the product page.
+  - `thumb.webp`: 480px, for grids and cards.
 
-**Later (when she wants to add products herself):**
-- An admin page with an upload form. Express uses `multer` to save files into `api/uploads/`, and Express serves that folder at `/uploads`.
-- `imageUrl` then looks like `/uploads/abc123.jpg`.
-- The uploads folder must live on the server's **persistent disk** and be **backed up** along with the SQLite file.
+  They're stood upright, converted to sRGB, and have **all metadata removed, including the GPS location** iPhones record.
+- Express serves `api/uploads/` at `/uploads` with year-long browser caching. A replaced photo gets a new fileKey, so a cached file never goes stale. Vite proxies `/uploads` in development.
+- `api/uploads/` is **not in git**. On the server it must live on the **persistent disk** and be **backed up** along with the SQLite file. A database row without its folder is a broken picture.
+- **Every image gets `alt` text.** Imported photos start with a placeholder, and #87 adds editing it.
+- **Product pictures:** a product's `photoId` points at a library photo (#86). The older `imageUrl` (files in `web/public/images/products/`, used by the seed's placeholder SVGs) stays as the fallback for products without one.
+
+**Later:** an admin upload page (#50) runs the same `processPhoto()` on uploaded files, so she can add photos from her phone without the command line.
 
 ---
 
