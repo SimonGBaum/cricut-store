@@ -6,6 +6,7 @@ import path from "node:path";
 import express from "express";
 import healthRoutes from "./routes/health.js";
 import productRoutes from "./routes/products.js";
+import photoRoutes from "./routes/photos.js";
 import authRoutes from "./routes/auth.js";
 import userRoutes from "./routes/users.js";
 import { requireLogin } from "./middleware/requireLogin.js";
@@ -74,6 +75,7 @@ app.use(
 // ---- API routes ----
 app.use("/api/health", healthRoutes);
 app.use("/api/products", productRoutes);
+app.use("/api/photos", photoRoutes);
 app.use("/api/auth", authRoutes);
 // Every /api/users route is for logged-in customers only, so requireLogin
 // guards the whole mount. Logged-out requests get a 401 and never reach users.js.
