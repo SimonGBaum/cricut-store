@@ -96,7 +96,7 @@ export function CartProvider({ children }) {
           productId: product.id,
           name: product.name,
           priceCents: product.priceCents,
-          imageUrl: product.imageUrl,
+          imageUrl: product.thumbUrl, // the small size, from the products API (#86)
           quantity: amount,
           personalization,
         },
