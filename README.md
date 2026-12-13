@@ -19,7 +19,7 @@ A small online shop for handmade Cricut products (tumblers, shirts, decals, sign
 9. [Pages and Navigation](#9-pages-and-navigation)
 10. [API Endpoints (Planned)](#10-api-endpoints-planned)
 11. [Authentication (Decided: Cookie Sessions)](#11-authentication-decided-cookie-sessions)
-12. [Checkout Options (Decide Later)](#12-checkout-options-decide-later)
+12. [Checkout Options (Decided: Order Request)](#12-checkout-options-decided-order-request)
 13. [Phase 0: Scaffold Instructions for Claude Code](#13-phase-0-scaffold-instructions-for-claude-code)
 14. [Roadmap for GitHub Projects](#14-roadmap-for-github-projects)
 15. [Feature Brainstorm](#15-feature-brainstorm)
@@ -431,7 +431,16 @@ Each issue and the files it touches:
 
 ---
 
-## 12. Checkout Options (Decide Later)
+## 12. Checkout Options (Decided: Order Request)
+
+> **Decision (13DEC2026, issue #36):** we launch with **Option A, order requests**. There's no online payment and no payment code. Here's how it works:
+> - The customer places an order, logged in, choosing **Ship** or **Local pickup**. It's saved with status `Received`.
+> - She confirms the details (often a short conversation for custom work), then sends an invoice through PayPal, Venmo or Square, or takes cash at pickup.
+> - **Shipping is added on her invoice.** The site shows only the item subtotal, with the note "Shipping (if any) is added to your invoice." Local pickup is free. `Order.totalCents` is the item subtotal.
+> - **The server sets the prices.** `POST /api/orders` (#39) looks up every price in the database and never trusts a price sent by the browser. It copies names, prices and the address into the order, so later edits don't rewrite history.
+> - **Statuses:** `Received` → `In Progress` → `Ready` → `Shipped` or `Picked Up` (or `Cancelled`). She changes them in Phase 6 (#52).
+>
+> Option B (Stripe Checkout) stays a possible later step. If it's added, the order flow stays the same and payment becomes one more step after the order is saved.
 
 | Option | How it works | Verdict |
 |---|---|---|
@@ -589,6 +598,16 @@ Details on how everything fits together: [`docs/SCAFFOLD-GUIDE.md`](docs/SCAFFOL
 - [ ] Empty search results message
 - [ ] Loading and error states look consistent everywhere
 
+**Photo library (added during Phase 1, 11–13DEC2026).** Her ~200 iPhone photos became one shared library that feeds both a gallery of past work and the product pictures:
+- [x] Image processing helper: HEIC/JPEG to WebP sizes, GPS stripped (#81)
+- [x] `Photo` model + optional `Product.photoId` (#82)
+- [x] Bulk import script + serve `/uploads` (#83)
+- [x] Lightbox component, click a photo to view it larger (#84)
+- [x] Examples gallery page, photo IDs visible to admins (#85)
+- [x] Products display their library photo (#86)
+- [ ] Content handoff sheet: product details + photo picks from the shop owner (#88, waiting on her)
+- [ ] Admin photo library: add, label, reorder, hide, replace, delete (#87, needs Phase 6's admin pieces)
+
 ### Phase 2: Accounts (Login / Logout)
 - [ ] Decide auth approach (section 11) and note the decision in this README
 - [ ] Register endpoint (hash password, reject duplicate email)
@@ -636,7 +655,8 @@ Details on how everything fits together: [`docs/SCAFFOLD-GUIDE.md`](docs/SCAFFOL
 - [ ] Admin product list
 - [ ] Add/edit product form
 - [ ] Hide/show product toggle
-- [ ] Image upload with `multer`
+- [ ] Image upload with `multer` (runs uploads through `processPhoto()` from #81)
+- [ ] Admin photo library (#87, listed under Phase 1's photo library)
 - [ ] Admin order list (newest first, filter by status)
 - [ ] Change order status
 
@@ -772,8 +792,8 @@ These aren't fancy for the sake of it. Each one is the **simplest safe way** to 
 Answer these as they come up and move the answers into the relevant section.
 
 - [ ] Shop name, logo, and color scheme?
-- [ ] Order requests or online payments at launch? (section 12)
-- [ ] Shipping, local pickup, or both?
+- [x] Order requests or online payments at launch? **Order requests, decided in #36** (section 12)
+- [x] Shipping, local pickup, or both? **Both.** The customer picks at checkout, and shipping cost goes on her invoice (section 12)
 - [ ] Will she add products herself from day one, or is the seed file / Prisma Studio fine at first?
 - [ ] Roughly how many products at launch?
 - [ ] Are most items personalized? (Affects how much Phase 4 personalization work matters)
