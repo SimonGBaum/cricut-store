@@ -9,6 +9,7 @@ import productRoutes from "./routes/products.js";
 import photoRoutes from "./routes/photos.js";
 import authRoutes from "./routes/auth.js";
 import userRoutes from "./routes/users.js";
+import orderRoutes from "./routes/orders.js";
 import { requireLogin } from "./middleware/requireLogin.js";
 import session from "express-session";
 import { PrismaSessionStore } from "./sessionStore.js";
@@ -27,7 +28,11 @@ app.use(express.json());
 // fileKey, #87), so browsers may keep them for a year without asking again.
 app.use(
   "/uploads",
-  express.static(UPLOADS_DIR, { maxAge: "365d", immutable: true, index: false }),
+  express.static(UPLOADS_DIR, {
+    maxAge: "365d",
+    immutable: true,
+    index: false,
+  }),
 );
 // A missing photo is a plain 404. Without this, production would answer
 // with the React page instead.
@@ -44,7 +49,9 @@ app.use("/uploads", (req, res) => {
 // Without a secret, anyone could forge a session cookie. Stop at startup
 // instead of running insecurely.
 if (!process.env.SESSION_SECRET) {
-  throw new Error("SESSION_SECRET is missing. Copy it from .env.example into .env");
+  throw new Error(
+    "SESSION_SECRET is missing. Copy it from .env.example into .env",
+  );
 }
 app.use(
   session({
@@ -80,7 +87,8 @@ app.use("/api/auth", authRoutes);
 // Every /api/users route is for logged-in customers only, so requireLogin
 // guards the whole mount. Logged-out requests get a 401 and never reach users.js.
 app.use("/api/users", requireLogin, userRoutes);
-// TODO (Phase 5): app.use("/api/orders", orderRoutes);
+// Placing and viewing orders needs a login too (Phase 5, #39).
+app.use("/api/orders", requireLogin, orderRoutes);
 // TODO (Phase 6): app.use("/api/admin", adminRoutes);
 
 // Any /api URL that didn't match a route above.
