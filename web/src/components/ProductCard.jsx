@@ -10,7 +10,11 @@ export default function ProductCard({ product }) {
       to={`/products/${product.id}`}
       className="block overflow-hidden rounded-lg border border-stone-200 bg-white hover:shadow-md"
     >
-      <img src={product.imageUrl} alt={product.name} className="aspect-square w-full object-cover" />
+      <img
+        src={product.thumbUrl}
+        alt={product.imageAlt}
+        className="aspect-square w-full object-cover"
+      />
       <div className="p-3">
         <p className="text-sm text-stone-500">{product.category}</p>
         <h3 className="font-semibold">{product.name}</h3>

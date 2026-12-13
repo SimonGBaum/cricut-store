@@ -1,5 +1,5 @@
 // One product's page ("/products/:id"): reads the id from the URL, loads the
-// product from GET /api/products/:id, and shows its photo, price, and
+// product from GET /api/products/:id, and shows its photo (click to enlarge), price, and
 // description, with a quantity box, a personalization note box (when the product allows it),
 // and an "Add to cart" button.
 
@@ -11,6 +11,7 @@ import LoadingMessage from "../components/LoadingMessage.jsx";
 import ErrorMessage from "../components/ErrorMessage.jsx";
 import FormField from "../components/FormField.jsx";
 import FormMessage from "../components/FormMessage.jsx";
+import Lightbox from "../components/Lightbox.jsx";
 import { clampQuantity, useCart } from "../context/CartContext.jsx";
 
 // Longest personalization note allowed (the textarea stops typing at this).
@@ -27,6 +28,8 @@ export default function ProductPage() {
   const [addedMessage, setAddedMessage] = useState("");
   // The personalization note, e.g. "Emma, pink and gold".
   const [note, setNote] = useState("");
+  // true while the Lightbox shows the photo bigger.
+  const [showPhoto, setShowPhoto] = useState(false);
   const { addItem } = useCart();
 
   // Runs again whenever the id in the URL changes.
@@ -61,11 +64,16 @@ export default function ProductPage() {
 
   return (
     <div className="grid gap-8 md:grid-cols-2">
-      <img
-        src={product.imageUrl}
-        alt={product.name}
-        className="w-full rounded-lg border border-stone-200"
-      />
+      {/* A button, so the bigger view opens from the keyboard too.
+          self-start stops the grid stretching it taller than the photo. */}
+      <button
+        type="button"
+        onClick={() => setShowPhoto(true)}
+        aria-label={`View a larger photo of ${product.name}`}
+        className="block cursor-zoom-in self-start overflow-hidden rounded-lg border border-stone-200"
+      >
+        <img src={product.largeUrl} alt={product.imageAlt} className="w-full" />
+      </button>
       <div>
         <p className="text-sm text-stone-500">{product.category}</p>
         <h1 className="text-3xl font-bold">{product.name}</h1>
@@ -138,6 +146,18 @@ export default function ProductPage() {
           )}
         </FormMessage>
       </div>
+      {showPhoto && (
+        <Lightbox
+          photos={[
+            {
+              src: product.largeUrl,
+              alt: product.imageAlt,
+              title: product.name,
+            },
+          ]}
+          onClose={() => setShowPhoto(false)}
+        />
+      )}
     </div>
   );
 }
