@@ -25,7 +25,7 @@ Two programs run at once:
       ▼
   Vite dev server  (localhost:5173)
       │   ├── serves the React app (web/src/...)
-      │   └── any URL starting with /api ──► forwarded (proxied) to:
+      │   └── any URL starting with /api or /uploads ──► forwarded (proxied) to:
       │
       ▼
   Express API      (localhost:3001)   api/src/app.js
@@ -45,8 +45,9 @@ Only one program runs:
 
 ```
   Browser ──► Express (one server, port 3001)
-                 ├── /api/*  → API routes ──► Prisma ──► SQLite file
-                 └── /*      → the built React files in web/dist
+                 ├── /api/*      → API routes ──► Prisma ──► SQLite file
+                 ├── /uploads/*  → photo files in api/uploads (#83)
+                 └── /*          → the built React files in web/dist
 ```
 
 **Why this is the boring-is-best choice:** in both setups, the browser thinks the website and the API are **one site**. That means there's no CORS setup (CORS is a browser security rule for talking to *other* sites), and login cookies will just work in Phase 2. In production there's one app to deploy, not two.
@@ -78,6 +79,7 @@ These live at the top of the project.
 | `npm run db:migrate` | The api's `prisma migrate dev && prisma generate`: applies schema changes to the database, then regenerates the client. |
 | `npm run db:seed` | The api's `prisma db seed`: runs `api/prisma/seed.js`. |
 | `npm run db:studio` | The api's `prisma studio`: opens a database viewer in your browser. |
+| `npm run photos:import -- "<folder>"` | The api's `node --env-file=.env scripts/import-photos.js <folder>` (#83): adds every photo in the folder to the photo library. The `--` tells npm to pass the folder on to the script, and the root script ends in `--` for the same reason. See `scripts/import-photos.js` in section 3. |
 
 > **A note on file header comments:** every code file starts with a short comment saying what it's for. JSON files (`package.json`) and `.nvmrc` can't contain comments, so they're explained here instead. The `package.json` files use the `"description"` field where it helps.
 
@@ -89,7 +91,7 @@ These live at the top of the project.
 |---|---|---|
 | `package.json` | The api's packages (`express`, `@prisma/client`, `@prisma/adapter-better-sqlite3`, `bcryptjs` for password hashing, `express-session` for login cookies, `sharp` and `heic-convert` for photos (#81), and `prisma` for the command-line tool) and its scripts. `"type": "module"` means files use `import`/`export`. | Adding an approved package. |
 | `src/server.js` | Starts the server: imports the app and calls `app.listen(port)`. | Rarely. |
-| `src/app.js` | Builds the Express app: JSON body parsing, login sessions (`express-session`, settings from README section 11, saved in the database through `sessionStore.js`), mounts each route file under its URL (`/api/users` behind `requireLogin`), the `/api` 404 handler, production file serving, and the final error handler. | Every time you add a new route file (one `app.use(...)` line). |
+| `src/app.js` | Builds the Express app: JSON body parsing, the `/uploads` photo files (#83, see "Photo files" below), login sessions (`express-session`, settings from README section 11, saved in the database through `sessionStore.js`), mounts each route file under its URL (`/api/users` behind `requireLogin`), the `/api` 404 handler, production file serving, and the final error handler. | Every time you add a new route file (one `app.use(...)` line). |
 | `src/db.js` | Creates the **one** shared Prisma client and exports it as `prisma`. | Almost never. |
 | `src/routes/health.js` | `GET /api/health` → `{ ok: true }`. Proves the API is up. | Never. |
 | `src/routes/products.js` | `GET /api/products` (active products only) and `GET /api/products/:id` (one product, or 404 JSON). | Phase 1+ (e.g. filtering by category on the server, if ever needed). |
@@ -98,6 +100,8 @@ These live at the top of the project.
 | `src/validation.js` | Shared input helpers for the route files: `cleanText(value)` (trimmed string, or `""` for anything that isn't a string), `optionalText(value)` (same, but empty becomes `null` for optional database fields), `EMAIL_PATTERN` (a loose email check), and `passwordProblem(password)` (the 8–72 character rule; returns the error message, or `""` if OK, so register and change password can't drift apart). Used by `auth.js` and `users.js`. | When a new route needs the same checks. Add shared helpers here instead of copying them. |
 | `src/images.js` | `processPhoto(input, outDir)` (#81): turns one photo (a Buffer; HEIC, JPEG, PNG or WebP) into three files in `outDir`, which it creates if needed. **`master.jpg`** has a long edge of up to 3000px at quality 90 and is kept so other sizes can be remade later. **`large.webp`** has a long edge of up to 1600px at quality 82, for the click-to-enlarge view and the product page. **`thumb.webp`** is 480px wide at quality 80, for grids and cards. Nothing is ever enlarged. It returns the master's `{ width, height }` for the `Photo` row (#82). **HEIC:** sharp's prebuilt binaries can read a HEIC's details but have no HEVC decoder, so when `metadata()` says `heif` + `hevc`, `heic-convert` (pure JavaScript, nothing to install) first turns it into a full-quality JPEG. That JPEG has lost the iPhone's Display P3 colour profile, so `addIccProfile` puts it back (an APP2 `ICC_PROFILE` block after the first 2 bytes); without it, saturated colours like vinyl reds come out dull. **Rotation and privacy:** `.rotate()` with no angle stands the photo upright using its orientation tag. sharp then converts the colours to sRGB and writes **no metadata**, so the GPS location iPhones save is removed. Never add `.withMetadata()` or `.keepExif()`. `.clone()` sends the upright image through all three resizes at once (`Promise.all`). It takes about 1–5 s per photo; HEIC decoding is the slow part. Output folders live under `api/uploads/photos/<fileKey>/`, which is gitignored. To check a file: `exiftool -gps:all large.webp` should print nothing. **Tip:** on the iPhone, Settings → Camera → Formats → **Most Compatible** makes it shoot JPEG instead of HEIC (optional, since both work). | When the photo sizes or quality change. If you add a size, run it through the same `upright.clone()` chain. |
 | `src/middleware/requireLogin.js` | `requireLogin(req, res, next)`: lets the request through if the session has a `userId`, otherwise replies 401 `{ error: "Please log in to continue." }`. Put it in front of any route only logged-in customers may use. `app.js` puts it in front of all of `/api/users` (Phase 5 orders will use it too). | Rarely. `requireAdmin` (#45) goes in its own file next to it. |
+| `scripts/import-photos.js` | Bulk import (#83), run with `npm run photos:import -- "/mnt/c/Users/simon/Desktop/Photos"` from the project root. Finds every `.heic`, `.jpg`, `.jpeg`, `.png` and `.webp` in the folder (not subfolders), sorted by name, and handles them **one at a time** (each takes a few seconds and a lot of memory) with `[3/15]` progress. For each: **fileKey** = the file name without its extension, lowercased, anything other than `a-z 0-9 _ -` turned into `-` (`IMG_0116.HEIC` → `img_0116`, `My Mug (v2).jpeg` → `my-mug-v2-`). If that fileKey is already a `Photo`, it's **skipped**, so running it again only adds new photos. Otherwise `processPhoto()` writes the three sizes to `api/uploads/photos/<fileKey>/` and a `Photo` row is created (title = file name, a placeholder `altText` that #87 replaces, width/height from the master). A photo that fails (e.g. not really an image) is reported and the rest carry on. Ends with `Done: N added, N skipped, N failed.` and exits with code 1 if anything failed. A relative folder path is resolved from where you ran npm (`INIT_CWD`), because npm runs the script inside `api/`. The originals are only read. | When the import rules change (e.g. new file types, or reading categories from subfolders). |
+| `src/photoFiles.js` | Where photo files live (#83): `UPLOADS_DIR` (`api/uploads`) and `PHOTOS_DIR` (`api/uploads/photos`). Built from `import.meta.dirname`, so the path is right wherever the server is started from. `app.js` serves `UPLOADS_DIR`, and the import script writes into `PHOTOS_DIR`. The folder is gitignored, so **back it up together with the database**: a `Photo` row without its folder is a broken picture. | If the photos ever move (e.g. to a mounted disk on the server). |
 | `src/sessionStore.js` | `PrismaSessionStore`: tells `express-session` how to read, save, delete, and refresh sessions in the `Session` table, so a server restart doesn't log anyone out. Expired sessions are ignored, then deleted (on sight, and in a sweep once an hour). Plain Prisma, no extra package (README section 11). | Rarely. |
 | `src/generated/prisma/` | Code that `prisma generate` writes from the schema. Gitignored. | **Never**; it's rebuilt automatically. |
 | `prisma.config.js` | Tells the Prisma command-line tool where the schema, migrations, and seed script are, and loads `.env` to find `DATABASE_URL`. | Rarely. |
@@ -118,6 +122,15 @@ These live at the top of the project.
 2. **Crashes:** the last `app.use((err, req, res, next) => ...)` catches any error a route throws, logs it in the terminal, and answers `500 { "error": "Something went wrong on the server." }`. Express knows it's an error handler because it has **four** parameters. In Express 5, errors inside `async` routes are sent here automatically, so routes don't need `try/catch`.
 
 Every API error has the same shape, `{ "error": "message" }`, and `web/src/api.js` relies on that.
+
+### Photo files (in `app.js`)
+
+`app.use("/uploads", express.static(UPLOADS_DIR, ...))` serves `api/uploads/` at `/uploads`, so `api/uploads/photos/img_0116/thumb.webp` is `/uploads/photos/img_0116/thumb.webp`. Details:
+- It sits **above** the session middleware: pictures need no login, and skipping the session lookup saves a database read per image.
+- `maxAge: "365d", immutable: true` sends `Cache-Control: public, max-age=31536000, immutable`, so browsers keep each picture for a year without asking again. That's safe because a photo's files never change once written: replacing a photo gives it a new `fileKey` (#87).
+- `index: false` means a folder URL never lists or serves anything.
+- The small handler after it answers anything not found under `/uploads` with a plain **404**. Without it, production would fall through to the `/{*splat}` catch-all below and send `index.html` with a 200, which hides broken image links.
+- In development, Vite proxies `/uploads` to Express too (`vite.config.js`), so the same URLs work on port 5173.
 
 ### Production file serving (in `app.js`)
 
@@ -178,7 +191,7 @@ Why the script passes `--url "file://$PWD/prisma/dev.db"` (#98): Studio works ou
 |---|---|---|
 | `package.json` | The web's packages (`react`, `react-dom`, `react-router`, and the dev tools `vite`, `@vitejs/plugin-react`, `tailwindcss`, `@tailwindcss/vite`) and scripts. | Rarely. |
 | `index.html` | The only HTML page. It has an empty `<div id="root">` that React fills, and loads `src/main.jsx`. | Phase 7: favicon and meta description. |
-| `vite.config.js` | Turns on the React and Tailwind plugins. Its `server.proxy` setting sends any `/api/...` request from the browser to `http://localhost:3001`. | Rarely. |
+| `vite.config.js` | Turns on the React and Tailwind plugins. Its `server.proxy` setting sends any `/api/...` or `/uploads/...` request from the browser to `http://localhost:3001` (`/uploads` added in #83 for library photos). **Restart `npm run dev` after editing it**: Vite doesn't reload its own config. | Rarely. |
 | `public/images/products/` | Product images. Anything in `public/` is served as-is, so `public/images/products/tote-bag.svg` is at the URL `/images/products/tote-bag.svg`. | Phase 1: replace the placeholder SVGs with real photos. |
 
 **The proxy, explained:** in development, the page comes from port 5173 but the API is on port 3001. Browsers treat different ports as different sites. The proxy hides that: the browser asks Vite for `/api/products`, and Vite quietly fetches it from Express and passes the answer back.
@@ -417,6 +430,8 @@ This is how `isFeatured` was added in #9. Follow the same steps for any new fiel
 - **From the shop owner:** she fills in `docs/product-content-sheet.xlsx` (#88), one row per product, with the columns Name, Description, Price (dollars), Category, Personalization? (y/n), Photo ID, and Featured? (y/n). The light yellow cells are hers to edit, and the dropdowns keep y/n and categories consistent. To copy a row into `seed.js`: `priceCents` = Price × 100, `allowsPersonalization` and `isFeatured` = (y → `true`), and `photoId` = Photo ID once the gallery (#85) exists. Then reseed.
 
 ### Add a product image
+
+**Photo library (#83 onward):** put the photos in a folder and run `npm run photos:import -- "<folder>"` (section 3, `scripts/import-photos.js`). Each one becomes a `Photo` with an ID. Linking a product to a library photo (`photoId`) arrives with #86. Until then, and for products without a library photo, the old way below still works:
 
 1. Resize the photo to about 1200px on the long side and save it as JPG or WebP.
 2. Put it in `web/public/images/products/`, e.g. `teacher-tumbler.jpg`.

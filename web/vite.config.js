@@ -8,10 +8,11 @@ import tailwindcss from "@tailwindcss/vite";
 export default defineConfig({
   plugins: [react(), tailwindcss()],
   server: {
-    // Any request starting with /api goes to the Express server instead.
+    // Any request starting with /api or /uploads goes to the Express server instead.
     // The browser thinks it's all one site, so there's no CORS setup and cookies just work.
     proxy: {
       "/api": "http://localhost:3001",
+      "/uploads": "http://localhost:3001",
     },
   },
 });
