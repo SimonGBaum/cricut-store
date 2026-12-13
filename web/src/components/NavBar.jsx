@@ -38,6 +38,9 @@ export default function NavBar() {
         <Link to="/" className={linkClass}>
           Home
         </Link>
+        <Link to="/gallery" className={linkClass}>
+          Gallery
+        </Link>
         <Link to="/about" className={linkClass}>
           About
         </Link>

@@ -7,3 +7,10 @@ import path from "node:path";
 
 export const UPLOADS_DIR = path.resolve(import.meta.dirname, "../uploads");
 export const PHOTOS_DIR = path.join(UPLOADS_DIR, "photos");
+
+// The web addresses of a photo's two web sizes, as app.js serves them at
+// /uploads. Used by the photo routes (#85) and, later, the product routes (#86).
+export function photoUrls(photo) {
+  const base = `/uploads/photos/${photo.fileKey}`;
+  return { thumbUrl: `${base}/thumb.webp`, largeUrl: `${base}/large.webp` };
+}
