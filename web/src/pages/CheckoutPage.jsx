@@ -6,8 +6,8 @@
 // shipping is added on her invoice, so only the item subtotal is shown.
 
 import { useEffect, useState } from "react";
-import { Link } from "react-router";
-import { apiGet } from "../api.js";
+import { Link, useNavigate } from "react-router";
+import { apiGet, apiSend } from "../api.js";
 import { formatPrice } from "../formatPrice.js";
 import { useCart } from "../context/CartContext.jsx";
 import ErrorMessage from "../components/ErrorMessage.jsx";
@@ -42,6 +42,9 @@ export default function CheckoutPage() {
   const [error, setError] = useState("");
   // Which step is showing: "details" (this form) or "review" (#38).
   const [step, setStep] = useState("details");
+  // true while the order is being sent, so Place order can't be clicked twice.
+  const [placing, setPlacing] = useState(false);
+  const navigate = useNavigate();
 
   // Runs once when the page opens, to pre-fill the form.
   useEffect(() => {
@@ -78,6 +81,33 @@ export default function CheckoutPage() {
     setStep("review");
   }
 
+  // "Place order" (#38): sends the order to POST /api/orders (#39). Each item
+  // sends only its product id, quantity and note: the server looks up the
+  // real names and prices itself. The address goes too, but the server only
+  // saves it for shipping.
+  async function handlePlaceOrder() {
+    setError("");
+    setPlacing(true);
+    try {
+      const { id } = await apiSend("/api/orders", "POST", {
+        ...form,
+        items: items.map((item) => ({
+          productId: item.productId,
+          quantity: item.quantity,
+          personalization: item.personalization,
+        })),
+      });
+      // TODO (#40): empty the cart here, now that the order is saved.
+      navigate(`/orders/${id}`);
+    } catch (err) {
+      // e.g. "Some items in your cart are no longer available."
+      setError(err.message);
+      // Only re-enabled on failure. On success the page is left, and keeping
+      // the button disabled stops a double click placing two orders.
+      setPlacing(false);
+    }
+  }
+
   // Nothing to check out. (The cart page's Checkout link only shows when the
   // cart has items, but someone can still type /checkout.)
   if (items.length === 0) {
@@ -97,24 +127,119 @@ export default function CheckoutPage() {
     return <ErrorMessage what="your details" detail={loadError} />;
   }
 
-  // TODO (#38): the real review step (items, delivery, notes, Place order).
+  const isShip = form.deliveryMethod === "ship";
+
+  // The subtotal box. Both steps show it, so it's built once here and used
+  // as {summary} below. JSX can be kept in a variable like any other value.
+  const summary = (
+    <div className="rounded-lg border border-stone-200 bg-stone-50 p-4">
+      <p className="flex justify-between font-semibold">
+        <span>
+          Subtotal ({itemCount} {itemCount === 1 ? "item" : "items"})
+        </span>
+        <span>{formatPrice(subtotalCents)}</span>
+      </p>
+      <p className="mt-1 text-sm text-stone-600">
+        Nothing is charged now. We'll confirm your order and send an invoice.
+        Shipping (if any) is added to your invoice.
+      </p>
+    </div>
+  );
+
+  // Step 2 (#38): everything at a glance before the order is placed.
   if (step === "review") {
     return (
-      <div>
-        <h1 className="mb-4 text-3xl font-bold">Review your order</h1>
-        <p className="mb-4 text-stone-500">The review step comes in #38.</p>
-        <button
-          type="button"
-          onClick={() => setStep("details")}
-          className="rounded border border-stone-300 px-4 py-2 hover:bg-stone-50"
-        >
-          Edit details
-        </button>
+      <div className="mx-auto max-w-xl space-y-6">
+        <h1 className="text-3xl font-bold">Review your order</h1>
+
+        <section aria-labelledby="review-items">
+          <h2 id="review-items" className="mb-2 text-xl font-semibold">
+            Items
+          </h2>
+          <ul className="divide-y divide-stone-200 border-y border-stone-200">
+            {items.map((item) => (
+              <li key={item.lineId} className="flex gap-4 py-3">
+                {/* alt="" because the name right beside it says what it is. */}
+                <img
+                  src={item.imageUrl}
+                  alt=""
+                  className="h-16 w-16 shrink-0 rounded border border-stone-200 object-cover"
+                />
+                <div className="flex-1">
+                  <p className="font-semibold">{item.name}</p>
+                  {item.personalization && (
+                    <p className="text-sm text-stone-600">
+                      Note: {item.personalization}
+                    </p>
+                  )}
+                  <p className="text-sm text-stone-500">
+                    {item.quantity} × {formatPrice(item.priceCents)}
+                  </p>
+                </div>
+                <p className="font-medium">
+                  {formatPrice(item.priceCents * item.quantity)}
+                </p>
+              </li>
+            ))}
+          </ul>
+        </section>
+
+        <section aria-labelledby="review-delivery">
+          <h2 id="review-delivery" className="mb-2 text-xl font-semibold">
+            Delivery
+          </h2>
+          {/* <address> marks contact details; not-italic undoes the
+              browser's default italics. */}
+          {isShip ? (
+            <address className="not-italic">
+              Ship to:
+              <br />
+              {form.shipName}
+              <br />
+              {form.shipStreet}
+              <br />
+              {form.shipCity}, {form.shipState} {form.shipZip}
+            </address>
+          ) : (
+            <p>Local pickup. We'll contact you to arrange a time.</p>
+          )}
+        </section>
+
+        {form.customerNotes.trim() && (
+          <section aria-labelledby="review-notes">
+            <h2 id="review-notes" className="mb-2 text-xl font-semibold">
+              Your notes
+            </h2>
+            {/* whitespace-pre-line keeps the line breaks they typed. */}
+            <p className="whitespace-pre-line">{form.customerNotes.trim()}</p>
+          </section>
+        )}
+
+        {summary}
+
+        <FormMessage>{error}</FormMessage>
+
+        <div className="flex gap-3">
+          <button
+            type="button"
+            onClick={handlePlaceOrder}
+            disabled={placing}
+            className="rounded bg-rose-600 px-4 py-2 text-white hover:bg-rose-700 disabled:opacity-50"
+          >
+            {placing ? "Placing order..." : "Place order"}
+          </button>
+          <button
+            type="button"
+            onClick={() => setStep("details")}
+            disabled={placing}
+            className="rounded border border-stone-300 px-4 py-2 hover:bg-stone-50 disabled:opacity-50"
+          >
+            Edit details
+          </button>
+        </div>
       </div>
     );
   }
-
-  const isShip = form.deliveryMethod === "ship";
 
   return (
     <div className="mx-auto max-w-xl">
@@ -232,18 +357,7 @@ export default function CheckoutPage() {
           </p>
         </div>
 
-        <div className="rounded-lg border border-stone-200 bg-stone-50 p-4">
-          <p className="flex justify-between font-semibold">
-            <span>
-              Subtotal ({itemCount} {itemCount === 1 ? "item" : "items"})
-            </span>
-            <span>{formatPrice(subtotalCents)}</span>
-          </p>
-          <p className="mt-1 text-sm text-stone-600">
-            Nothing is charged now. We'll confirm your order and send an
-            invoice. Shipping (if any) is added to your invoice.
-          </p>
-        </div>
+        {summary}
 
         <FormMessage>{error}</FormMessage>
 
