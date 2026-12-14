@@ -18,6 +18,7 @@ import ProfilePage from "./pages/ProfilePage.jsx";
 import RegisterPage from "./pages/RegisterPage.jsx";
 import SearchPage from "./pages/SearchPage.jsx";
 import AdminHomePage from "./pages/admin/AdminHomePage.jsx";
+import AdminProductsPage from "./pages/admin/AdminProductsPage.jsx";
 
 export default function App() {
   return (
@@ -42,6 +43,7 @@ export default function App() {
             visitors to /login and shows customers a "shop owner only" note. */}
         <Route element={<RequireAdmin />}>
           <Route path="/admin" element={<AdminHomePage />} />
+          <Route path="/admin/products" element={<AdminProductsPage />} />
         </Route>
         <Route path="*" element={<NotFoundPage />} />
       </Route>
