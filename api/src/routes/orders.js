@@ -154,4 +154,26 @@ router.post("/", async (req, res) => {
   }
 });
 
+// GET /api/orders/:id: one of the logged-in customer's own orders, with its
+// lines (#41). Someone else's order gets the same 404 as one that doesn't
+// exist, so nobody can try order numbers to see other customers' orders.
+router.get("/:id", async (req, res) => {
+  const id = Number(req.params.id);
+  if (!Number.isInteger(id)) {
+    return res.status(404).json({ error: "Order not found." });
+  }
+
+  // findFirst, not findUnique: the where checks userId as well as id, so
+  // only an order that belongs to this customer is found.
+  const order = await prisma.order.findFirst({
+    where: { id, userId: req.session.userId },
+    // Its lines too, in the order they were added.
+    include: { items: { orderBy: { id: "asc" } } },
+  });
+  if (!order) {
+    return res.status(404).json({ error: "Order not found." });
+  }
+  res.json(order);
+});
+
 export default router;
