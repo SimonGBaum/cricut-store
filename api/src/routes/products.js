@@ -3,28 +3,9 @@
 
 import { Router } from "express";
 import { prisma } from "../db.js";
-import { photoUrls } from "../photoFiles.js";
+import { withPicture } from "../photoFiles.js";
 
 const router = Router();
-
-// Adds the picture fields the web pages use (#86), so they never have to
-// choose between a library photo and the old placeholder:
-//   thumbUrl / largeUrl: the linked photo's two sizes, or imageUrl for both
-//     when the product has no photo or the photo is hidden (isActive false).
-//   imageAlt: the photo's alt text, or the product name.
-// The raw `photo` row isn't sent: the pages only need these three fields.
-function withPicture(product) {
-  const { photo, ...rest } = product;
-  if (photo && photo.isActive) {
-    return { ...rest, ...photoUrls(photo), imageAlt: photo.altText };
-  }
-  return {
-    ...rest,
-    thumbUrl: product.imageUrl,
-    largeUrl: product.imageUrl,
-    imageAlt: product.name,
-  };
-}
 
 // GET /api/products: every active (not hidden) product.
 router.get("/", async (req, res) => {
