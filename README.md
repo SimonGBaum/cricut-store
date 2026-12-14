@@ -355,7 +355,8 @@ All routes start with `/api`. All responses are JSON.
 | GET | `/api/admin/products` | All products, hidden ones too | 6 |
 | GET | `/api/admin/products/:id` | One product, for the edit form | 6 |
 | POST | `/api/admin/products` | Add a product | 6 |
-| PUT | `/api/admin/products/:id` | Edit or hide a product | 6 |
+| PUT | `/api/admin/products/:id` | Edit a product | 6 |
+| PUT | `/api/admin/products/:id/active` | Hide or show a product | 6 |
 | GET | `/api/admin/photos` | The whole photo library, hidden ones too | 6 |
 | POST | `/api/admin/photos` | Upload photos to the library | 6 |
 | GET | `/api/admin/orders` | All orders | 6 |

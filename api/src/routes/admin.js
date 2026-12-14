@@ -152,4 +152,34 @@ router.put("/products/:id", async (req, res) => {
   }
 });
 
+// PUT /api/admin/products/:id/active: hide a product from the shop or show
+// it again (#49), with { isActive: true } or { isActive: false }. Nothing is
+// deleted, and old orders keep their own copy of the name and price. Answers
+// with the product in the list's format, so the page can swap in the row.
+router.put("/products/:id/active", async (req, res) => {
+  const id = Number(req.params.id);
+  if (!Number.isInteger(id)) {
+    return res.status(404).json({ error: "Product not found." });
+  }
+  // Express 5 leaves req.body undefined when no JSON was sent.
+  const { isActive } = req.body ?? {};
+  if (typeof isActive !== "boolean") {
+    return res.status(400).json({ error: "isActive must be true or false." });
+  }
+  try {
+    const product = await prisma.product.update({
+      where: { id },
+      data: { isActive },
+      include: { photo: true },
+    });
+    res.json(withPicture(product));
+  } catch (err) {
+    // P2025: no product has that id.
+    if (err.code === "P2025") {
+      return res.status(404).json({ error: "Product not found." });
+    }
+    throw err;
+  }
+});
+
 export default router;

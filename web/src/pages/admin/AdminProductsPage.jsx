@@ -1,20 +1,26 @@
 // The "/admin/products" page (#47): every product, hidden ones too, so the
 // shop owner can see what's for sale at a glance. Loads
 // GET /api/admin/products. App.jsx wraps it in RequireAdmin.
-// "Add product" and each "Edit" lead to the product form (#48). The
-// Hide/Show button comes in #49.
+// "Add product" and each "Edit" lead to the product form (#48). "Hide" and
+// "Show" take a product out of the shop and put it back (#49).
 
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
-import { apiGet } from "../../api.js";
+import { apiGet, apiSend } from "../../api.js";
 import { formatPrice } from "../../formatPrice.js";
 import ErrorMessage from "../../components/ErrorMessage.jsx";
+import FormMessage from "../../components/FormMessage.jsx";
 import LoadingMessage from "../../components/LoadingMessage.jsx";
 
 export default function AdminProductsPage() {
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  // The product whose Hide/Show is saving (its button is disabled meanwhile),
+  // and a message if that fails. Separate from `error`, which replaces the
+  // whole page when the list can't load.
+  const [busyId, setBusyId] = useState(null);
+  const [actionError, setActionError] = useState("");
 
   // Runs once when the page opens.
   useEffect(() => {
@@ -23,6 +29,30 @@ export default function AdminProductsPage() {
       .catch((err) => setError(err.message))
       .finally(() => setLoading(false));
   }, []);
+
+  // Hide or Show (#49): flips isActive on the server, then swaps the saved
+  // product into the list, so the badge, the gray row and the count update.
+  async function toggleActive(product) {
+    setActionError("");
+    setBusyId(product.id);
+    try {
+      const updated = await apiSend(
+        `/api/admin/products/${product.id}/active`,
+        "PUT",
+        { isActive: !product.isActive },
+      );
+      // Every other row stays as it was.
+      setProducts((current) =>
+        current.map((item) => (item.id === updated.id ? updated : item)),
+      );
+    } catch (err) {
+      setActionError(
+        `Couldn't ${product.isActive ? "hide" : "show"} ${product.name}: ${err.message}`,
+      );
+    } finally {
+      setBusyId(null);
+    }
+  }
 
   if (loading) return <LoadingMessage text="Loading products..." />;
   if (error) return <ErrorMessage what="the products" detail={error} />;
@@ -50,6 +80,9 @@ export default function AdminProductsPage() {
           Add product
         </Link>
       </div>
+
+      {/* Shows only if a Hide/Show click fails. */}
+      <FormMessage className="mb-4">{actionError}</FormMessage>
 
       {products.length === 0 ? (
         <p className="text-stone-600">No products yet. Add your first one.</p>
@@ -120,16 +153,28 @@ export default function AdminProductsPage() {
                       </span>
                     )}
                   </td>
-                  <td className="py-2 text-right">
+                  <td className="py-2">
                     {/* aria-label: screen readers hear "Edit Teacher
-                        Tumbler", not just "Edit" for every row. */}
-                    <Link
-                      to={`/admin/products/${product.id}`}
-                      aria-label={`Edit ${product.name}`}
-                      className="text-rose-600 underline"
-                    >
-                      Edit
-                    </Link>
+                        Tumbler" or "Hide Teacher Tumbler", not just "Edit"
+                        or "Hide" for every row. */}
+                    <div className="flex justify-end gap-3">
+                      <button
+                        type="button"
+                        onClick={() => toggleActive(product)}
+                        disabled={busyId === product.id}
+                        aria-label={`${product.isActive ? "Hide" : "Show"} ${product.name}`}
+                        className="text-rose-600 underline disabled:opacity-50"
+                      >
+                        {product.isActive ? "Hide" : "Show"}
+                      </button>
+                      <Link
+                        to={`/admin/products/${product.id}`}
+                        aria-label={`Edit ${product.name}`}
+                        className="text-rose-600 underline"
+                      >
+                        Edit
+                      </Link>
+                    </div>
                   </td>
                 </tr>
               ))}
