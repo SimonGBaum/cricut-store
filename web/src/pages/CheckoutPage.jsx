@@ -33,7 +33,7 @@ function fromProfile(profile) {
 }
 
 export default function CheckoutPage() {
-  const { items, itemCount, subtotalCents } = useCart();
+  const { items, itemCount, subtotalCents, clearCart } = useCart();
   // The form's values. null until the profile has loaded.
   const [form, setForm] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -97,7 +97,9 @@ export default function CheckoutPage() {
           personalization: item.personalization,
         })),
       });
-      // TODO (#40): empty the cart here, now that the order is saved.
+      // The order is saved, so the cart's job is done (#40). Empties it here
+      // and in localStorage, and the nav badge goes back to nothing.
+      clearCart();
       navigate(`/orders/${id}`);
     } catch (err) {
       // e.g. "Some items in your cart are no longer available."
