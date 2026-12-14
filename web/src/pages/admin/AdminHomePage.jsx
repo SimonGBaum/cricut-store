@@ -1,0 +1,55 @@
+// The "/admin" page (#46): the shop owner's starting point. App.jsx wraps
+// it in RequireAdmin, so only admins ever see it. Each card links to one of
+// her tools: products (#47-#49), orders (#51, #52) and photos (#87).
+
+import { Link } from "react-router";
+import { useAuth } from "../../context/AuthContext.jsx";
+
+// One card per tool. A new tool later is one more line here.
+const SECTIONS = [
+  {
+    to: "/admin/products",
+    title: "Products",
+    text: "Add, edit, hide or show the things you sell.",
+  },
+  {
+    to: "/admin/orders",
+    title: "Orders",
+    text: "See new orders and update their status.",
+  },
+  {
+    to: "/admin/photos",
+    title: "Photos",
+    text: "Upload photos and manage the gallery.",
+  },
+];
+
+export default function AdminHomePage() {
+  // RequireAdmin only draws this page for a logged-in admin, so user is
+  // never null here.
+  const { user } = useAuth();
+
+  return (
+    <div>
+      <h1 className="text-3xl font-bold">Shop admin</h1>
+      <p className="mt-1 mb-6 text-stone-600">
+        Hi, {user.firstName}. What would you like to work on?
+      </p>
+      <ul className="grid gap-4 sm:grid-cols-3">
+        {SECTIONS.map((section) => (
+          <li key={section.to}>
+            <Link
+              to={section.to}
+              className="block h-full rounded-lg border border-stone-200 p-6 hover:border-rose-300 hover:bg-rose-50"
+            >
+              <h2 className="text-xl font-semibold text-rose-600">
+                {section.title}
+              </h2>
+              <p className="mt-1 text-stone-600">{section.text}</p>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}

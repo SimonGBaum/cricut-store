@@ -1,6 +1,7 @@
 // The top navigation bar, shown on every page by Layout.jsx.
-// Reads the user from AuthContext (to show Login, or Profile + Logout, once
-// GET /api/auth/me has answered) and the cart count from CartContext.
+// Reads the user from AuthContext (to show Login, or Profile + Logout, plus
+// Admin for the shop owner, once GET /api/auth/me has answered) and the cart
+// count from CartContext.
 // Includes the SearchBar.
 
 import { Link, useNavigate } from "react-router";
@@ -67,6 +68,12 @@ export default function NavBar() {
         {!loading &&
           (user ? (
             <>
+              {/* Only the shop owner sees this (#46). The server checks too. */}
+              {user.role === "admin" && (
+                <Link to="/admin" className={linkClass}>
+                  Admin
+                </Link>
+              )}
               <Link to="/profile" className={linkClass}>
                 Profile
               </Link>
