@@ -11,6 +11,7 @@ import authRoutes from "./routes/auth.js";
 import userRoutes from "./routes/users.js";
 import orderRoutes from "./routes/orders.js";
 import adminRoutes from "./routes/admin.js";
+import adminPhotoRoutes from "./routes/adminPhotos.js";
 import { requireLogin } from "./middleware/requireLogin.js";
 import { requireAdmin } from "./middleware/requireAdmin.js";
 import session from "express-session";
@@ -91,6 +92,9 @@ app.use("/api/auth", authRoutes);
 app.use("/api/users", requireLogin, userRoutes);
 // Placing and viewing orders needs a login too (Phase 5, #39).
 app.use("/api/orders", requireLogin, orderRoutes);
+// The photo library's admin routes (#48). It sits above /api/admin, so a
+// photo request is answered here instead of going through admin.js first.
+app.use("/api/admin/photos", requireLogin, requireAdmin, adminPhotoRoutes);
 // Admin tools, for the shop owner only (Phase 6, #45). requireLogin runs
 // first (logged out: 401), then requireAdmin (logged in, not admin: 403).
 app.use("/api/admin", requireLogin, requireAdmin, adminRoutes);

@@ -5,8 +5,86 @@
 import { Router } from "express";
 import { prisma } from "../db.js";
 import { withPicture } from "../photoFiles.js";
+import { cleanText } from "../validation.js";
 
 const router = Router();
+
+// Limits for the product form (#48). The form in the browser uses the same.
+const MAX_NAME_LENGTH = 80;
+const MAX_DESCRIPTION_LENGTH = 2000;
+const MAX_CATEGORY_LENGTH = 40;
+// $10,000.00, in cents.
+const MAX_PRICE_CENTS = 1000000;
+// A new product's picture until a library photo is chosen. The file is in
+// web/public/images/products/.
+const PLACEHOLDER_IMAGE = "/images/products/placeholder.svg";
+
+// Checks the product form, for both add and edit (#48). Returns
+// { error: "message" } for the first problem found, or { data } with the
+// cleaned values, ready for Prisma. The price arrives as whole cents: the
+// browser turns "24.99" into 2499.
+async function productFields(body) {
+  const name = cleanText(body.name);
+  const description = cleanText(body.description);
+  const category = cleanText(body.category);
+  const { priceCents, allowsPersonalization, isFeatured } = body;
+  // A missing photoId means "no photo", the same as null.
+  const photoId = body.photoId ?? null;
+
+  if (!name) return { error: "Please enter a name." };
+  if (name.length > MAX_NAME_LENGTH) {
+    return {
+      error: `The name must be ${MAX_NAME_LENGTH} characters or fewer.`,
+    };
+  }
+  if (!description) return { error: "Please enter a description." };
+  if (description.length > MAX_DESCRIPTION_LENGTH) {
+    return {
+      error: `The description must be ${MAX_DESCRIPTION_LENGTH} characters or fewer.`,
+    };
+  }
+  if (!category) return { error: "Please enter a category." };
+  if (category.length > MAX_CATEGORY_LENGTH) {
+    return {
+      error: `The category must be ${MAX_CATEGORY_LENGTH} characters or fewer.`,
+    };
+  }
+  if (
+    !Number.isInteger(priceCents) ||
+    priceCents < 1 ||
+    priceCents > MAX_PRICE_CENTS
+  ) {
+    return { error: "Please enter a price from $0.01 to $10,000.00." };
+  }
+  // typeof checks for a real true or false, so "yes" or 1 is refused.
+  if (
+    typeof allowsPersonalization !== "boolean" ||
+    typeof isFeatured !== "boolean"
+  ) {
+    return { error: "Personalization and Featured must be yes or no." };
+  }
+  if (photoId !== null) {
+    if (!Number.isInteger(photoId)) {
+      return { error: "Choose a photo from the library, or No photo." };
+    }
+    const photo = await prisma.photo.findUnique({ where: { id: photoId } });
+    if (!photo) {
+      return { error: "That photo is no longer in the library." };
+    }
+  }
+
+  return {
+    data: {
+      name,
+      description,
+      category,
+      priceCents,
+      allowsPersonalization,
+      isFeatured,
+      photoId,
+    },
+  };
+}
 
 // GET /api/admin/products: every product, hidden ones too (#47), for her
 // product list. Sorted by category, then name, so similar things sit
@@ -17,6 +95,61 @@ router.get("/products", async (req, res) => {
     include: { photo: true },
   });
   res.json(products.map(withPicture));
+});
+
+// GET /api/admin/products/:id: one product, hidden or not, for the edit
+// form (#48). It includes photoId, so the form knows which photo is chosen.
+router.get("/products/:id", async (req, res) => {
+  const id = Number(req.params.id);
+  if (!Number.isInteger(id)) {
+    return res.status(404).json({ error: "Product not found." });
+  }
+  const product = await prisma.product.findUnique({
+    where: { id },
+    include: { photo: true },
+  });
+  if (!product) {
+    return res.status(404).json({ error: "Product not found." });
+  }
+  res.json(withPicture(product));
+});
+
+// POST /api/admin/products: add a product (#48). It starts visible (the
+// schema's default) with the placeholder picture as imageUrl, which shows
+// until a library photo is chosen. Answers 201 with the new product.
+router.post("/products", async (req, res) => {
+  // Express 5 leaves req.body undefined when no JSON was sent.
+  const { error, data } = await productFields(req.body ?? {});
+  if (error) {
+    return res.status(400).json({ error });
+  }
+  const product = await prisma.product.create({
+    data: { ...data, imageUrl: PLACEHOLDER_IMAGE },
+  });
+  res.status(201).json(product);
+});
+
+// PUT /api/admin/products/:id: save changes to a product (#48). Only the
+// form's fields change. isActive (Hide/Show, #49) and imageUrl are kept.
+router.put("/products/:id", async (req, res) => {
+  const id = Number(req.params.id);
+  if (!Number.isInteger(id)) {
+    return res.status(404).json({ error: "Product not found." });
+  }
+  const { error, data } = await productFields(req.body ?? {});
+  if (error) {
+    return res.status(400).json({ error });
+  }
+  try {
+    const product = await prisma.product.update({ where: { id }, data });
+    res.json(product);
+  } catch (err) {
+    // P2025 is Prisma's code for "no row to update": no product has that id.
+    if (err.code === "P2025") {
+      return res.status(404).json({ error: "Product not found." });
+    }
+    throw err;
+  }
 });
 
 export default router;
