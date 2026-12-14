@@ -100,7 +100,12 @@ export default function CheckoutPage() {
       // The order is saved, so the cart's job is done (#40). Empties it here
       // and in localStorage, and the nav badge goes back to nothing.
       clearCart();
-      navigate(`/orders/${id}`);
+      // replace: Back from the order page skips the (now empty) checkout.
+      // state: tells the order page to say thank you (#43).
+      navigate(`/orders/${id}`, {
+        replace: true,
+        state: { justPlaced: true },
+      });
     } catch (err) {
       // e.g. "Some items in your cart are no longer available."
       setError(err.message);
