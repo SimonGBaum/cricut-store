@@ -154,6 +154,35 @@ router.post("/", async (req, res) => {
   }
 });
 
+// GET /api/orders: the logged-in customer's own orders, newest first (#42).
+// Only what the list on the profile page shows. Each order's full details
+// come from GET /api/orders/:id.
+router.get("/", async (req, res) => {
+  const orders = await prisma.order.findMany({
+    where: { userId: req.session.userId },
+    // Ids count up, so the biggest id is the newest order.
+    orderBy: { id: "desc" },
+    // select: only these fields, not the address and notes.
+    select: {
+      id: true,
+      status: true,
+      totalCents: true,
+      deliveryMethod: true,
+      createdAt: true,
+      // Just each line's quantity, to count the items below.
+      items: { select: { quantity: true } },
+    },
+  });
+  // Swap the items list for one number, e.g. 2 mugs + 1 shirt = 3.
+  // ({ items, ...order }) takes items out and keeps the rest as `order`.
+  res.json(
+    orders.map(({ items, ...order }) => ({
+      ...order,
+      itemCount: items.reduce((total, item) => total + item.quantity, 0),
+    })),
+  );
+});
+
 // GET /api/orders/:id: one of the logged-in customer's own orders, with its
 // lines (#41). Someone else's order gets the same 404 as one that doesn't
 // exist, so nobody can try order numbers to see other customers' orders.

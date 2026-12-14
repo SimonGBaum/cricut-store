@@ -8,6 +8,7 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router";
 import { apiGet } from "../api.js";
+import { formatDate } from "../formatDate.js";
 import { formatPrice } from "../formatPrice.js";
 import ErrorMessage from "../components/ErrorMessage.jsx";
 import LoadingMessage from "../components/LoadingMessage.jsx";
@@ -36,14 +37,8 @@ export default function OrderConfirmationPage() {
     (total, item) => total + item.quantity,
     0,
   );
-  // createdAt arrives as text like "2026-12-14T15:04:05.000Z". new Date()
-  // turns it back into a date, and toLocaleDateString writes it out as
-  // "December 14, 2026".
-  const placedOn = new Date(order.createdAt).toLocaleDateString("en-US", {
-    year: "numeric",
-    month: "long",
-    day: "numeric",
-  });
+  // e.g. "December 14, 2026" (formatDate.js).
+  const placedOn = formatDate(order.createdAt);
 
   return (
     <div className="mx-auto max-w-xl space-y-6">

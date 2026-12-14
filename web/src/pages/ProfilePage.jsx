@@ -12,6 +12,7 @@ import ProfileForm from "../components/ProfileForm.jsx";
 import EmailForm from "../components/EmailForm.jsx";
 import PasswordForm from "../components/PasswordForm.jsx";
 import FormMessage from "../components/FormMessage.jsx";
+import OrderHistory from "../components/OrderHistory.jsx";
 
 // Phone and address are optional, so new accounts don't have them yet.
 function NotAdded() {
@@ -177,7 +178,7 @@ export default function ProfilePage() {
         )}
       </section>
 
-      {/* TODO (Phase 5): order history (#42). */}
+      <OrderHistory />
     </div>
   );
 }
