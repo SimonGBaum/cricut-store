@@ -4,6 +4,7 @@
 import { Route, Routes } from "react-router";
 import Layout from "./components/Layout.jsx";
 import RequireLogin from "./components/RequireLogin.jsx";
+import RequireAdmin from "./components/RequireAdmin.jsx";
 import AboutPage from "./pages/AboutPage.jsx";
 import CartPage from "./pages/CartPage.jsx";
 import CheckoutPage from "./pages/CheckoutPage.jsx";
@@ -16,7 +17,7 @@ import ProductPage from "./pages/ProductPage.jsx";
 import ProfilePage from "./pages/ProfilePage.jsx";
 import RegisterPage from "./pages/RegisterPage.jsx";
 import SearchPage from "./pages/SearchPage.jsx";
-
+import AdminHomePage from "./pages/admin/AdminHomePage.jsx";
 
 export default function App() {
   return (
@@ -37,7 +38,11 @@ export default function App() {
           <Route path="/checkout" element={<CheckoutPage />} />
           <Route path="/orders/:id" element={<OrderConfirmationPage />} />
         </Route>
-        {/* TODO (Phase 6): /admin/* routes, admins only. */}
+        {/* The shop owner's pages (Phase 6). RequireAdmin sends logged-out
+            visitors to /login and shows customers a "shop owner only" note. */}
+        <Route element={<RequireAdmin />}>
+          <Route path="/admin" element={<AdminHomePage />} />
+        </Route>
         <Route path="*" element={<NotFoundPage />} />
       </Route>
     </Routes>
