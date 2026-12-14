@@ -1,23 +1,29 @@
-// The "/orders/:id" page (#41): where checkout lands after Place order.
-// Loads the order from GET /api/orders/:id and shows its number, date,
-// status, items, delivery and notes, plus what happens next. App.jsx wraps
-// this page in RequireLogin, and the server only sends the customer's own
-// orders. Names and prices come from the saved order (copied when it was
-// placed), not the cart, which is already empty by now (#40).
+// The "/orders/:id" page: one order's details and status (#43). Checkout
+// lands here after Place order (#41), and each row of the profile page's
+// Order history links here too (#42). Loads the order from
+// GET /api/orders/:id. App.jsx wraps this page in RequireLogin, and the
+// server only sends the customer's own orders. Names and prices come from
+// the saved order (copied when it was placed), not the cart.
 
 import { useEffect, useState } from "react";
-import { Link, useParams } from "react-router";
+import { Link, useLocation, useParams } from "react-router";
 import { apiGet } from "../api.js";
 import { formatDate } from "../formatDate.js";
 import { formatPrice } from "../formatPrice.js";
 import ErrorMessage from "../components/ErrorMessage.jsx";
 import LoadingMessage from "../components/LoadingMessage.jsx";
+import OrderStatus from "../components/OrderStatus.jsx";
 
 export default function OrderConfirmationPage() {
   const { id } = useParams();
   const [order, setOrder] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  // CheckoutPage sends { justPlaced: true } along with the link (#43), so
+  // the thank-you only shows right after ordering, not when the order is
+  // opened again from the profile page. ?. because state is null then.
+  const location = useLocation();
+  const justPlaced = location.state?.justPlaced === true;
 
   // Runs again whenever the id in the URL changes.
   useEffect(() => {
@@ -42,32 +48,24 @@ export default function OrderConfirmationPage() {
 
   return (
     <div className="mx-auto max-w-xl space-y-6">
+      {justPlaced && (
+        <p
+          role="status"
+          className="rounded-lg border border-green-200 bg-green-50 p-4 text-lg font-semibold text-green-800"
+        >
+          Thank you for your order!
+        </p>
+      )}
+
       <div>
-        <h1 className="text-3xl font-bold">Thank you for your order!</h1>
-        <p className="mt-2 text-stone-600">
-          Order #{order.id}, placed {placedOn}
-        </p>
-        <p className="mt-1">
-          Status:{" "}
-          <span className="rounded-full bg-rose-50 px-2 py-0.5 text-sm font-medium text-rose-700">
-            {order.status}
-          </span>
-        </p>
+        <h1 className="text-3xl font-bold">Order #{order.id}</h1>
+        <p className="mt-1 text-stone-600">Placed {placedOn}</p>
       </div>
 
-      <section
-        aria-labelledby="order-next"
-        className="rounded-lg border border-rose-200 bg-rose-50 p-4"
-      >
-        <h2 id="order-next" className="mb-1 font-semibold">
-          What happens next
-        </h2>
-        <p className="text-sm text-stone-700">
-          Nothing has been charged. We'll look over your order, get in touch if
-          we have any questions, and send you an invoice. Shipping (if any) is
-          added to your invoice.
-        </p>
-      </section>
+      <OrderStatus
+        status={order.status}
+        deliveryMethod={order.deliveryMethod}
+      />
 
       <section aria-labelledby="order-items">
         <h2 id="order-items" className="mb-2 text-xl font-semibold">
@@ -136,12 +134,20 @@ export default function OrderConfirmationPage() {
         </p>
       </div>
 
-      <Link
-        to="/"
-        className="inline-block rounded bg-rose-600 px-4 py-2 text-white hover:bg-rose-700"
-      >
-        Continue shopping
-      </Link>
+      <div className="flex gap-3">
+        <Link
+          to="/"
+          className="rounded bg-rose-600 px-4 py-2 text-white hover:bg-rose-700"
+        >
+          Continue shopping
+        </Link>
+        <Link
+          to="/profile"
+          className="rounded border border-stone-300 px-4 py-2 hover:bg-stone-50"
+        >
+          All my orders
+        </Link>
+      </div>
     </div>
   );
 }
