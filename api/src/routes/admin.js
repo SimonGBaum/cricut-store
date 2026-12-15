@@ -238,4 +238,43 @@ router.get("/orders/:id", async (req, res) => {
   res.json(order);
 });
 
+// PUT /api/admin/orders/:id/status: move an order to another status (#52),
+// with { "status": "In Progress" }. Only the statuses in orderStatuses.js
+// are allowed, and the last step must match the delivery: a pickup order
+// can't be Shipped, and a shipped one can't be Picked Up. Any status can be
+// chosen again later, so a mistake is easy to undo. The customer's order
+// page shows the new status the next time it loads.
+router.put("/orders/:id/status", async (req, res) => {
+  const id = Number(req.params.id);
+  if (!Number.isInteger(id)) {
+    return res.status(404).json({ error: "Order not found." });
+  }
+  // Express 5 leaves req.body undefined when no JSON was sent.
+  const { status } = req.body ?? {};
+  if (!ORDER_STATUSES.includes(status)) {
+    return res.status(400).json({ error: "Unknown order status." });
+  }
+  const order = await prisma.order.findUnique({
+    where: { id },
+    select: { deliveryMethod: true },
+  });
+  if (!order) {
+    return res.status(404).json({ error: "Order not found." });
+  }
+  const isShip = order.deliveryMethod === "ship";
+  if (status === (isShip ? "Picked Up" : "Shipped")) {
+    return res.status(400).json({
+      error: isShip
+        ? "This order is being shipped, so it can't be Picked Up."
+        : "This order is for pickup, so it can't be Shipped.",
+    });
+  }
+  const updated = await prisma.order.update({
+    where: { id },
+    data: { status },
+    select: { id: true, status: true, updatedAt: true },
+  });
+  res.json(updated);
+});
+
 export default router;
