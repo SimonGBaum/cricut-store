@@ -1,14 +1,17 @@
 // The "/admin/orders/:id" page (#51): one order, with everything she needs
 // to make it and send the invoice: the customer's contact details, the
 // items and notes, and the delivery. Loads GET /api/admin/orders/:id.
-// App.jsx wraps it in RequireAdmin. The status menu comes in #52.
+// App.jsx wraps it in RequireAdmin. The status menu (#52) saves with
+// PUT /api/admin/orders/:id/status.
 
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router";
-import { apiGet } from "../../api.js";
+import { apiGet, apiSend } from "../../api.js";
 import { formatDate } from "../../formatDate.js";
 import { formatPrice } from "../../formatPrice.js";
+import { ORDER_STATUSES } from "../../orderStatuses.js";
 import ErrorMessage from "../../components/ErrorMessage.jsx";
+import FormMessage from "../../components/FormMessage.jsx";
 import LoadingMessage from "../../components/LoadingMessage.jsx";
 import OrderStatus from "../../components/OrderStatus.jsx";
 
@@ -17,16 +20,56 @@ export default function AdminOrderPage() {
   const [order, setOrder] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  // The status menu (#52): what's chosen in it, and how saving went.
+  const [newStatus, setNewStatus] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [saved, setSaved] = useState("");
+  const [saveError, setSaveError] = useState("");
 
   // Runs again whenever the id in the URL changes.
   useEffect(() => {
     setLoading(true);
     setError("");
+    setSaved("");
+    setSaveError("");
     apiGet(`/api/admin/orders/${id}`)
-      .then(setOrder)
+      .then((loaded) => {
+        setOrder(loaded);
+        // The menu starts on the order's current status.
+        setNewStatus(loaded.status);
+      })
       .catch((err) => setError(err.message))
       .finally(() => setLoading(false));
   }, [id]);
+
+  async function handleSave(event) {
+    event.preventDefault();
+    // The customer sees "This order was cancelled", so check first.
+    if (
+      newStatus === "Cancelled" &&
+      !window.confirm(`Cancel order #${order.id}? The customer will see it.`)
+    ) {
+      return;
+    }
+    setSaved("");
+    setSaveError("");
+    setSaving(true);
+    try {
+      const updated = await apiSend(
+        `/api/admin/orders/${order.id}/status`,
+        "PUT",
+        { status: newStatus },
+      );
+      // Only the status changed, so copy it into the order already shown.
+      // The status box above updates right away.
+      setOrder({ ...order, status: updated.status });
+      setSaved(`Saved. Order #${order.id} is now ${updated.status}.`);
+    } catch (err) {
+      setSaveError(err.message);
+    } finally {
+      setSaving(false);
+    }
+  }
 
   if (loading) return <LoadingMessage text="Loading the order..." />;
   if (error) return <ErrorMessage what="this order" detail={error} />;
@@ -36,6 +79,12 @@ export default function AdminOrderPage() {
     0,
   );
   const customer = order.user;
+  // The last step depends on delivery, so the menu leaves out the other one:
+  // a pickup order is never Shipped, a shipped one never Picked Up.
+  const isShip = order.deliveryMethod === "ship";
+  const statusChoices = ORDER_STATUSES.filter(
+    (status) => status !== (isShip ? "Picked Up" : "Shipped"),
+  );
 
   return (
     <div className="max-w-xl space-y-6">
@@ -54,6 +103,48 @@ export default function AdminOrderPage() {
         status={order.status}
         deliveryMethod={order.deliveryMethod}
       />
+
+      <form
+        onSubmit={handleSave}
+        className="flex flex-wrap items-end gap-3 rounded-lg border border-stone-200 bg-stone-50 p-4"
+      >
+        <div>
+          <label
+            htmlFor="new-status"
+            className="mb-1 block text-sm font-medium text-stone-700"
+          >
+            Change status
+          </label>
+          <select
+            id="new-status"
+            value={newStatus}
+            onChange={(event) => {
+              setNewStatus(event.target.value);
+              setSaved("");
+            }}
+            className="rounded border border-stone-300 bg-white px-3 py-2"
+          >
+            {statusChoices.map((status) => (
+              <option key={status} value={status}>
+                {status}
+              </option>
+            ))}
+          </select>
+        </div>
+        {/* Nothing to save until a different status is chosen. */}
+        <button
+          type="submit"
+          disabled={saving || newStatus === order.status}
+          className="rounded bg-rose-600 px-4 py-2 text-white hover:bg-rose-700 disabled:opacity-50"
+        >
+          {saving ? "Saving..." : "Save"}
+        </button>
+        {/* w-full puts the message on its own line under the menu. */}
+        <FormMessage kind="success" className="w-full">
+          {saved}
+        </FormMessage>
+        <FormMessage className="w-full">{saveError}</FormMessage>
+      </form>
 
       <section aria-labelledby="order-customer">
         <h2 id="order-customer" className="mb-2 text-xl font-semibold">
