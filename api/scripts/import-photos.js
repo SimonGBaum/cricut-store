@@ -13,18 +13,9 @@ import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import { prisma } from "../src/db.js";
 import { processPhoto } from "../src/images.js";
-import { PHOTOS_DIR } from "../src/photoFiles.js";
+import { DEFAULT_ALT_TEXT, PHOTOS_DIR, toFileKey } from "../src/photoFiles.js";
 
 const EXTENSIONS = [".heic", ".jpg", ".jpeg", ".png", ".webp"];
-// Every photo starts with this. #87 adds a way to write a better one.
-const DEFAULT_ALT_TEXT = "Example of a handmade Cricut project";
-
-// "IMG_0116.HEIC" becomes "img_0116". Anything other than a-z, 0-9, _ or -
-// turns into "-", so the key is always a safe folder name and URL.
-function toFileKey(fileName) {
-  const name = path.parse(fileName).name;
-  return name.toLowerCase().replace(/[^a-z0-9_-]+/g, "-");
-}
 
 const folderArg = process.argv[2];
 if (!folderArg) {
@@ -59,7 +50,9 @@ for (const [i, fileName] of photoFiles.entries()) {
 
   const existing = await prisma.photo.findUnique({ where: { fileKey } });
   if (existing) {
-    console.log(`${label}: already in the library as photo #${existing.id}, skipped`);
+    console.log(
+      `${label}: already in the library as photo #${existing.id}, skipped`,
+    );
     skipped++;
     continue;
   }
@@ -67,7 +60,10 @@ for (const [i, fileName] of photoFiles.entries()) {
   // If one photo fails, report it and carry on with the rest.
   try {
     const input = await readFile(path.join(folder, fileName));
-    const { width, height } = await processPhoto(input, path.join(PHOTOS_DIR, fileKey));
+    const { width, height } = await processPhoto(
+      input,
+      path.join(PHOTOS_DIR, fileKey),
+    );
     const photo = await prisma.photo.create({
       data: {
         title: path.parse(fileName).name,
