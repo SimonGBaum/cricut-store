@@ -6,6 +6,7 @@ import { Router } from "express";
 import { prisma } from "../db.js";
 import { withPicture } from "../photoFiles.js";
 import { cleanText } from "../validation.js";
+import { ORDER_STATUSES } from "../orderStatuses.js";
 
 const router = Router();
 
@@ -180,6 +181,61 @@ router.put("/products/:id/active", async (req, res) => {
     }
     throw err;
   }
+});
+
+// GET /api/admin/orders: every customer's orders, newest first (#51), for
+// her order list. ?status=Received (or any status in orderStatuses.js)
+// shows only those. An unknown status is a 400, so a typo in the URL doesn't
+// look like "no orders". Each order gets the customer's name and email, and
+// itemCount (the quantities added up, as in GET /api/orders).
+router.get("/orders", async (req, res) => {
+  const { status } = req.query;
+  if (status !== undefined && !ORDER_STATUSES.includes(status)) {
+    return res.status(400).json({ error: "Unknown order status." });
+  }
+  const orders = await prisma.order.findMany({
+    // An empty where matches every order.
+    where: status ? { status } : {},
+    orderBy: { id: "desc" },
+    select: {
+      id: true,
+      status: true,
+      totalCents: true,
+      deliveryMethod: true,
+      createdAt: true,
+      user: { select: { firstName: true, lastName: true, email: true } },
+      items: { select: { quantity: true } },
+    },
+  });
+  res.json(
+    orders.map(({ items, ...order }) => ({
+      ...order,
+      itemCount: items.reduce((total, item) => total + item.quantity, 0),
+    })),
+  );
+});
+
+// GET /api/admin/orders/:id: one order, anyone's (#51), with its items and
+// the customer's contact details, so she can send the invoice.
+router.get("/orders/:id", async (req, res) => {
+  const id = Number(req.params.id);
+  if (!Number.isInteger(id)) {
+    return res.status(404).json({ error: "Order not found." });
+  }
+  const order = await prisma.order.findUnique({
+    where: { id },
+    include: {
+      items: { orderBy: { id: "asc" } },
+      // select, so the password hash and address never leave the server.
+      user: {
+        select: { firstName: true, lastName: true, email: true, phone: true },
+      },
+    },
+  });
+  if (!order) {
+    return res.status(404).json({ error: "Order not found." });
+  }
+  res.json(order);
 });
 
 export default router;

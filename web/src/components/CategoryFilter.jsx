@@ -1,5 +1,6 @@
-// A row of category buttons ("All" plus one per category) for filtering a
-// product grid. Used by HomePage.jsx, which decides what happens on Click.
+// A row of filter buttons: "All" plus one per choice. Used for categories
+// (HomePage, GalleryPage) and order statuses (AdminOrdersPage, #51). The
+// page decides what happens on a click.
 
 export default function CategoryFilter({ categories, selected, onSelect }) {
   //"All" is shown as an empty string, meaning "no category chosen."

@@ -359,7 +359,8 @@ All routes start with `/api`. All responses are JSON.
 | PUT | `/api/admin/products/:id/active` | Hide or show a product | 6 |
 | GET | `/api/admin/photos` | The whole photo library, hidden ones too | 6 |
 | POST | `/api/admin/photos` | Upload photos to the library | 6 |
-| GET | `/api/admin/orders` | All orders | 6 |
+| GET | `/api/admin/orders?status=` | All orders, newest first (optionally one status) | 6 |
+| GET | `/api/admin/orders/:id` | One order, with the customer's contact details | 6 |
 | PUT | `/api/admin/orders/:id/status` | Change order status | 6 |
 
 > **Important rule for orders:** the server **looks up prices from the database** when an order is placed. It never trusts prices sent from the browser, because anyone can edit those.
