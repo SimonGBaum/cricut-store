@@ -8,6 +8,7 @@ import RequireAdmin from "./components/RequireAdmin.jsx";
 import AboutPage from "./pages/AboutPage.jsx";
 import CartPage from "./pages/CartPage.jsx";
 import CheckoutPage from "./pages/CheckoutPage.jsx";
+import FaqPage from "./pages/FaqPage.jsx";
 import GalleryPage from "./pages/GalleryPage.jsx";
 import HomePage from "./pages/HomePage.jsx";
 import LoginPage from "./pages/LoginPage.jsx";
@@ -35,6 +36,7 @@ export default function App() {
         <Route path="/register" element={<RegisterPage />} />
         <Route path="/cart" element={<CartPage />} />
         <Route path="/about" element={<AboutPage />} />
+        <Route path="/faq" element={<FaqPage />} />
         <Route path="/gallery" element={<GalleryPage />} />
         {/* Logged-in customers only (README section 9). RequireLogin sends
             everyone else to /login and brings them back afterward. */}
