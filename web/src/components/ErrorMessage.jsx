@@ -14,7 +14,7 @@ export default function ErrorMessage({ what, detail }) {
         Sorry, something went wrong.
       </p>
       <p className="mt-1 text-stone-700">We couldn't load {what}.</p>
-      {detail && <p className="mt-1 text-sm text-stone-500">({detail})</p>}
+      {detail && <p className="mt-1 text-sm text-stone-600">({detail})</p>}
 
       <div className="mt-4 flex items-center justify-center gap-4">
         <button

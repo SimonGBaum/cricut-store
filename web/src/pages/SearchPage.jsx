@@ -45,6 +45,15 @@ export default function SearchPage() {
         <NoResults query={query} categories={categories} />
       )}
 
+      {/* Screen readers navigate by heading levels. This h2 sits between the
+          page's h1 and each card's h3 (#57); sr-only hides it on screen. */}
+      {results.length > 0 && (
+        <h2 className="sr-only">
+          {results.length} matching{" "}
+          {results.length === 1 ? "product" : "products"}
+        </h2>
+      )}
+
       <div className="grid grid-cols-2 gap-4 md:grid-cols-3">
         {results.map((product) => (
           <ProductCard key={product.id} product={product} />

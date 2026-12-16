@@ -5,6 +5,17 @@
 
 @import "tailwindcss";
 
+/*
+  A slightly deeper rose-600 (#57). Tailwind's own rose-600 is only 4.33:1
+  against the page background (bg-stone-50), under the 4.5:1 that normal-size
+  text needs (WCAG AA). This one is 5.03:1, and every text-rose-600,
+  bg-rose-600 and border-rose-600 in the app uses it automatically.
+  rose-700 (the hover color) is still darker.
+*/
+@theme {
+  --color-rose-600: #d70a3a;
+}
+
 body {
   @apply bg-stone-50 text-stone-800;
 }

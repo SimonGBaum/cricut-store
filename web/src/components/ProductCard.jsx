@@ -10,9 +10,11 @@ export default function ProductCard({ product }) {
       to={`/products/${product.id}`}
       className="block overflow-hidden rounded-lg border border-stone-200 bg-white hover:shadow-md"
     >
+      {/* alt="": the name just below already says what this is, so screen
+          readers would otherwise hear it twice (#57). */}
       <img
         src={product.thumbUrl}
-        alt={product.imageAlt}
+        alt=""
         className="aspect-square w-full object-cover"
       />
       <div className="p-3">
