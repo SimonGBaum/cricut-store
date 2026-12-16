@@ -1,7 +1,8 @@
 // One product's page ("/products/:id"): reads the id from the URL, loads the
-// product from GET /api/products/:id, and shows its photo (click to enlarge), price, and
-// description, with a quantity box, a personalization note box (when the product allows it),
-// and an "Add to cart" button.
+// product from GET /api/products/:id, and shows its photo (click to enlarge) in the
+// wider left column, then its price, description, and a "made to order" note, with a
+// quantity box, a personalization note box (when the product allows it), and an
+// "Add to cart" button.
 
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router";
@@ -16,6 +17,11 @@ import { clampQuantity, useCart } from "../context/CartContext.jsx";
 
 // Longest personalization note allowed (the textarea stops typing at this).
 const MAX_NOTE_LENGTH = 500;
+
+// The "Made to order" wording on every product page (#8). No day count yet:
+// add her processing time here once she decides it (#54, FAQ and policies).
+const MADE_TO_ORDER_NOTE =
+  "each piece is made by hand after you order, so please allow time before it ships or is ready for pickup.";
 
 export default function ProductPage() {
   const { id } = useParams();
@@ -63,24 +69,29 @@ export default function ProductPage() {
   if (error) return <ErrorMessage what="this product" detail={error} />;
 
   return (
-    <div className="grid gap-8 md:grid-cols-2">
+    <div className="grid gap-8 md:grid-cols-5">
       {/* A button, so the bigger view opens from the keyboard too.
           self-start stops the grid stretching it taller than the photo. */}
       <button
         type="button"
         onClick={() => setShowPhoto(true)}
         aria-label={`View a larger photo of ${product.name}`}
-        className="block cursor-zoom-in self-start overflow-hidden rounded-lg border border-stone-200"
+        className="block cursor-zoom-in self-start overflow-hidden rounded-lg border border-stone-200 md:col-span-3"
       >
         <img src={product.largeUrl} alt={product.imageAlt} className="w-full" />
       </button>
-      <div>
+      <div className="md:col-span-2">
         <p className="text-sm text-stone-500">{product.category}</p>
         <h1 className="text-3xl font-bold">{product.name}</h1>
         <p className="mt-2 text-2xl text-rose-600">
           {formatPrice(product.priceCents)}
         </p>
-        <p className="mt-4">{product.description}</p>
+        <p className="mt-4 whitespace-pre-line">{product.description}</p>
+        {/* Every piece is made after the order comes in (#8). */}
+        <p className="mt-4 rounded border border-stone-200 bg-stone-50 px-3 py-2 text-sm text-stone-600">
+          <span className="font-medium text-stone-700">Made to order:</span>{" "}
+          {MADE_TO_ORDER_NOTE}
+        </p>
         {/* A <form>, so pressing Enter in the quantity box also adds.
             noValidate: we tidy the number ourselves (150 → 99) instead of
             letting the browser block the click. */}
