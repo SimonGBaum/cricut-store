@@ -11,8 +11,10 @@ import { useCart } from "../context/CartContext.jsx";
 import { formatPrice } from "../formatPrice.js";
 import CartLine from "../components/CartLine.jsx";
 import FormMessage from "../components/FormMessage.jsx";
+import { usePageTitle } from "../usePageTitle.js";
 
 export default function CartPage() {
+  usePageTitle("Your cart");
   const { items, syncPrices } = useCart();
   // The ids of every product the shop still sells. null until the check
   // answers (or if it fails); while null, every line counts as available.

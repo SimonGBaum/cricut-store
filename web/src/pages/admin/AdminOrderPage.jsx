@@ -14,9 +14,11 @@ import ErrorMessage from "../../components/ErrorMessage.jsx";
 import FormMessage from "../../components/FormMessage.jsx";
 import LoadingMessage from "../../components/LoadingMessage.jsx";
 import OrderStatus from "../../components/OrderStatus.jsx";
+import { usePageTitle } from "../../usePageTitle.js";
 
 export default function AdminOrderPage() {
   const { id } = useParams();
+  usePageTitle(`Admin: Order #${id}`);
   const [order, setOrder] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");

@@ -10,6 +10,7 @@ import { Link, useLocation, useNavigate } from "react-router";
 import { useAuth } from "../context/AuthContext.jsx";
 import { useCart } from "../context/CartContext.jsx";
 import SearchBar from "./SearchBar.jsx";
+import { SHOP_NAME } from "../shop.js";
 
 const linkClass = "text-stone-700 hover:text-rose-600";
 
@@ -43,7 +44,7 @@ export default function NavBar() {
     <header className="border-b border-stone-200 bg-white">
       <nav className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-x-6 gap-y-3 px-4 py-4">
         <Link to="/" className="text-xl font-bold text-rose-600">
-          Cricut Craft Shop
+          {SHOP_NAME}
         </Link>
 
         {/* Phones only (md:hidden): opens and closes the links below. */}

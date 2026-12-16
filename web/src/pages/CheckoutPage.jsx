@@ -14,6 +14,7 @@ import ErrorMessage from "../components/ErrorMessage.jsx";
 import FormField from "../components/FormField.jsx";
 import FormMessage from "../components/FormMessage.jsx";
 import LoadingMessage from "../components/LoadingMessage.jsx";
+import { usePageTitle } from "../usePageTitle.js";
 
 // Same limit as the server (api/src/routes/orders.js).
 const MAX_NOTE_LENGTH = 500;
@@ -33,6 +34,7 @@ function fromProfile(profile) {
 }
 
 export default function CheckoutPage() {
+  usePageTitle("Checkout");
   const { items, itemCount, subtotalCents, clearCart } = useCart();
   // The form's values. null until the profile has loaded.
   const [form, setForm] = useState(null);

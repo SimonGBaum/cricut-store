@@ -13,8 +13,10 @@ import { ORDER_STATUSES } from "../../orderStatuses.js";
 import CategoryFilter from "../../components/CategoryFilter.jsx";
 import ErrorMessage from "../../components/ErrorMessage.jsx";
 import LoadingMessage from "../../components/LoadingMessage.jsx";
+import { usePageTitle } from "../../usePageTitle.js";
 
 export default function AdminOrdersPage() {
+  usePageTitle("Admin: Orders");
   const [searchParams, setSearchParams] = useSearchParams();
   // "" means All.
   const selected = searchParams.get("status") || "";
