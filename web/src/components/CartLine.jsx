@@ -65,8 +65,16 @@ export default function CartLine({ item, unavailable = false }) {
 
   return (
     <li className="flex gap-4 py-4">
-      <Link to={productLink} className="shrink-0">
-        {/* alt="" because the product name right beside it says what it is. */}
+      {/* The picture is a second link to the same page as the name beside
+          it, so keyboard and screen reader users skip it (#57): tabIndex -1
+          takes it out of the Tab order, aria-hidden hides it from screen
+          readers. alt="" because the name says what it is. */}
+      <Link
+        to={productLink}
+        tabIndex={-1}
+        aria-hidden="true"
+        className="shrink-0"
+      >
         <img
           src={item.imageUrl}
           alt=""

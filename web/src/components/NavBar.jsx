@@ -3,9 +3,9 @@
 // Admin for the shop owner, once GET /api/auth/me has answered) and the cart
 // count from CartContext.
 // Includes the SearchBar. On phones, everything but the shop name folds behind
-// a Menu button (#55).
+// a Menu button (#55); Escape closes it again (#57).
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
 import { useAuth } from "../context/AuthContext.jsx";
 import { useCart } from "../context/CartContext.jsx";
@@ -21,6 +21,8 @@ export default function NavBar() {
 
   // true while the phone menu is open (#55). Wider screens ignore it.
   const [menuOpen, setMenuOpen] = useState(false);
+  // The Menu button, so Escape can put focus back on it (#57).
+  const menuButtonRef = useRef(null);
   // location.key changes on every navigation, even to the page you're already
   // on (Logout from "/"), so the menu closes after any link, search or logout.
   const location = useLocation();
@@ -33,16 +35,29 @@ export default function NavBar() {
     navigate("/");
   }
 
-  // What screen readers hear for the Cart link: "Cart, empty",
-  // "Cart, 1 item", or "Cart, 3 items".
-  const cartLabel =
+  // Escape closes the open phone menu and puts focus back on the Menu
+  // button (#57). It hears keys pressed while focus is inside the nav.
+  function handleKeyDown(event) {
+    if (event.key === "Escape" && menuOpen) {
+      setMenuOpen(false);
+      menuButtonRef.current.focus();
+    }
+  }
+
+  // What screen readers hear after "Cart": ", empty", ", 1 item" or
+  // ", 3 items". It's sr-only text inside the link (#57), not an aria-label,
+  // so the link's name still contains everything it shows.
+  const cartCount =
     itemCount === 0
-      ? "Cart, empty"
-      : `Cart, ${itemCount} ${itemCount === 1 ? "item" : "items"}`;
+      ? ", empty"
+      : `, ${itemCount} ${itemCount === 1 ? "item" : "items"}`;
 
   return (
     <header className="border-b border-stone-200 bg-white">
-      <nav className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-x-6 gap-y-3 px-4 py-4">
+      <nav
+        onKeyDown={handleKeyDown}
+        className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-x-6 gap-y-3 px-4 py-4"
+      >
         <Link to="/" className="text-xl font-bold text-rose-600">
           {SHOP_NAME}
         </Link>
@@ -50,6 +65,7 @@ export default function NavBar() {
         {/* Phones only (md:hidden): opens and closes the links below. */}
         <button
           type="button"
+          ref={menuButtonRef}
           onClick={() => setMenuOpen((open) => !open)}
           aria-expanded={menuOpen}
           aria-controls="nav-menu"
@@ -86,16 +102,20 @@ export default function NavBar() {
 
           <SearchBar />
 
-          {/* The badge only shows when something is in the cart.
-              aria-label is what screen readers say for the link instead of
-              its visible text, so they hear "Cart, 3 items", not "Cart 3". */}
-          <Link to="/cart" className={linkClass} aria-label={cartLabel}>
+          {/* The badge only shows when something is in the cart. It's
+              aria-hidden, and screen readers hear the sr-only text instead:
+              "Cart, 3 items", not "Cart 3" (#34, #57). */}
+          <Link to="/cart" className={linkClass}>
             Cart
             {itemCount > 0 && (
-              <span className="ml-1 rounded-full bg-rose-600 px-2 py-0.5 text-xs text-white">
+              <span
+                aria-hidden="true"
+                className="ml-1 rounded-full bg-rose-600 px-2 py-0.5 text-xs text-white"
+              >
                 {itemCount}
               </span>
             )}
+            <span className="sr-only">{cartCount}</span>
           </Link>
           <Link to="/checkout" className={linkClass}>
             Checkout

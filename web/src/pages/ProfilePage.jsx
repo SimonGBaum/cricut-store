@@ -17,7 +17,7 @@ import { usePageTitle } from "../usePageTitle.js";
 
 // Phone and address are optional, so new accounts don't have them yet.
 function NotAdded() {
-  return <span className="text-stone-400">Not added yet</span>;
+  return <span className="text-stone-500">Not added yet</span>;
 }
 
 export default function ProfilePage() {
