@@ -22,6 +22,7 @@ import AdminProductsPage from "./pages/admin/AdminProductsPage.jsx";
 import AdminProductFormPage from "./pages/admin/AdminProductFormPage.jsx";
 import AdminOrdersPage from "./pages/admin/AdminOrdersPage.jsx";
 import AdminOrderPage from "./pages/admin/AdminOrderPage.jsx";
+import AdminPhotosPage from "./pages/admin/AdminPhotosPage.jsx";
 
 export default function App() {
   return (
@@ -57,6 +58,7 @@ export default function App() {
           />
           <Route path="/admin/orders" element={<AdminOrdersPage />} />
           <Route path="/admin/orders/:id" element={<AdminOrderPage />} />
+          <Route path="/admin/photos" element={<AdminPhotosPage />} />
         </Route>
         <Route path="*" element={<NotFoundPage />} />
       </Route>

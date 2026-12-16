@@ -292,7 +292,7 @@ Keep it to **four tables** for the MVP. Use plain strings instead of enums for s
 - **Every image gets `alt` text.** Imported photos start with a placeholder, and #87 adds editing it.
 - **Product pictures:** a product's `photoId` points at a library photo (#86). The older `imageUrl` (files in `web/public/images/products/`, used by the seed's placeholder SVGs) stays as the fallback for products without one.
 
-**Later:** an admin upload page (#50) runs the same `processPhoto()` on uploaded files, so she can add photos from her phone without the command line.
+**Admin page:** the photo library page (`/admin/photos`, #50 and #87) runs the same `processPhoto()` on uploaded files, so she can add, label, reorder, hide, replace and delete photos from her phone without the command line.
 
 ---
 
@@ -359,6 +359,10 @@ All routes start with `/api`. All responses are JSON.
 | PUT | `/api/admin/products/:id/active` | Hide or show a product | 6 |
 | GET | `/api/admin/photos` | The whole photo library, hidden ones too | 6 |
 | POST | `/api/admin/photos` | Upload photos to the library | 6 |
+| PUT | `/api/admin/photos/:id` | Edit a photo's title, alt text, category and order | 6 |
+| PUT | `/api/admin/photos/:id/active` | Hide or show a photo | 6 |
+| POST | `/api/admin/photos/:id/replace` | Replace a photo's picture (same id) | 6 |
+| DELETE | `/api/admin/photos/:id` | Delete a photo (refused while a product uses it) | 6 |
 | GET | `/api/admin/orders?status=` | All orders, newest first (optionally one status) | 6 |
 | GET | `/api/admin/orders/:id` | One order, with the customer's contact details | 6 |
 | PUT | `/api/admin/orders/:id/status` | Change order status | 6 |
