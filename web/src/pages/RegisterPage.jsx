@@ -9,6 +9,7 @@ import { Link, useLocation, useNavigate } from "react-router";
 import { useAuth } from "../context/AuthContext.jsx";
 import FormField from "../components/FormField.jsx";
 import { EMAIL_PATTERN, passwordProblem } from "../validation.js";
+import { usePageTitle } from "../usePageTitle.js";
 
 // Returns the first problem with the form as a message, or "" if it looks OK.
 // These copy the server's rules and messages, so customers see them without
@@ -33,6 +34,7 @@ function findProblem(form) {
 }
 
 export default function RegisterPage() {
+  usePageTitle("Create an account");
   const { register } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();

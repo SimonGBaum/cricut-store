@@ -11,8 +11,10 @@ import { formatPrice } from "../../formatPrice.js";
 import ErrorMessage from "../../components/ErrorMessage.jsx";
 import FormMessage from "../../components/FormMessage.jsx";
 import LoadingMessage from "../../components/LoadingMessage.jsx";
+import { usePageTitle } from "../../usePageTitle.js";
 
 export default function AdminProductsPage() {
+  usePageTitle("Admin: Products");
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");

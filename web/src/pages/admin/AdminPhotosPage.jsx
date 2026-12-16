@@ -12,6 +12,7 @@ import FormMessage from "../../components/FormMessage.jsx";
 import LoadingMessage from "../../components/LoadingMessage.jsx";
 import PhotoCard from "../../components/PhotoCard.jsx";
 import PhotoUploadBox from "../../components/PhotoUploadBox.jsx";
+import { usePageTitle } from "../../usePageTitle.js";
 
 // Gallery order, the same as the server: lower sortOrder first, then oldest
 // first. So a card moves to its new place when its order is saved.
@@ -20,6 +21,7 @@ function inGalleryOrder(photos) {
 }
 
 export default function AdminPhotosPage() {
+  usePageTitle("Admin: Photos");
   const [photos, setPhotos] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");

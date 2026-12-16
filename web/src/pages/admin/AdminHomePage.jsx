@@ -4,6 +4,7 @@
 
 import { Link } from "react-router";
 import { useAuth } from "../../context/AuthContext.jsx";
+import { usePageTitle } from "../../usePageTitle.js";
 
 // One card per tool. A new tool later is one more line here.
 const SECTIONS = [
@@ -25,6 +26,7 @@ const SECTIONS = [
 ];
 
 export default function AdminHomePage() {
+  usePageTitle("Admin");
   // RequireAdmin only draws this page for a logged-in admin, so user is
   // never null here.
   const { user } = useAuth();

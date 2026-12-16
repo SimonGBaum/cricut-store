@@ -14,6 +14,7 @@ import FormField from "../components/FormField.jsx";
 import FormMessage from "../components/FormMessage.jsx";
 import Lightbox from "../components/Lightbox.jsx";
 import { clampQuantity, useCart } from "../context/CartContext.jsx";
+import { usePageTitle } from "../usePageTitle.js";
 
 // Longest personalization note allowed (the textarea stops typing at this).
 const MAX_NOTE_LENGTH = 500;
@@ -37,6 +38,8 @@ export default function ProductPage() {
   // true while the Lightbox shows the photo bigger.
   const [showPhoto, setShowPhoto] = useState(false);
   const { addItem } = useCart();
+  // The tab shows the product's name once it has loaded (#56).
+  usePageTitle(product ? product.name : "Product");
 
   // Runs again whenever the id in the URL changes.
   useEffect(() => {

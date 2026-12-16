@@ -9,10 +9,12 @@ import ProductCard from "../components/ProductCard.jsx";
 import NoResults from "../components/NoResults.jsx";
 import LoadingMessage from "../components/LoadingMessage.jsx";
 import ErrorMessage from "../components/ErrorMessage.jsx";
+import { usePageTitle } from "../usePageTitle.js";
 
 export default function SearchPage() {
   const [searchParams] = useSearchParams();
   const query = searchParams.get("q") || "";
+  usePageTitle(query ? `Search: ${query}` : "Search");
 
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(true);

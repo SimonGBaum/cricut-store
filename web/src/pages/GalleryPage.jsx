@@ -12,8 +12,10 @@ import CategoryFilter from "../components/CategoryFilter.jsx";
 import ErrorMessage from "../components/ErrorMessage.jsx";
 import Lightbox from "../components/Lightbox.jsx";
 import LoadingMessage from "../components/LoadingMessage.jsx";
+import { usePageTitle } from "../usePageTitle.js";
 
 export default function GalleryPage() {
+  usePageTitle("Gallery");
   const [photos, setPhotos] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");

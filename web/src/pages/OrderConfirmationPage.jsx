@@ -13,9 +13,11 @@ import { formatPrice } from "../formatPrice.js";
 import ErrorMessage from "../components/ErrorMessage.jsx";
 import LoadingMessage from "../components/LoadingMessage.jsx";
 import OrderStatus from "../components/OrderStatus.jsx";
+import { usePageTitle } from "../usePageTitle.js";
 
 export default function OrderConfirmationPage() {
   const { id } = useParams();
+  usePageTitle(`Order #${id}`);
   const [order, setOrder] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");

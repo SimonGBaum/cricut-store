@@ -11,6 +11,7 @@ import FormField from "../../components/FormField.jsx";
 import FormMessage from "../../components/FormMessage.jsx";
 import LoadingMessage from "../../components/LoadingMessage.jsx";
 import PhotoPicker from "../../components/PhotoPicker.jsx";
+import { usePageTitle } from "../../usePageTitle.js";
 
 // The same limits as the server (api/src/routes/admin.js).
 const MAX_NAME_LENGTH = 80;
@@ -55,6 +56,7 @@ export default function AdminProductFormPage() {
   // No :id in the URL means this is /admin/products/new.
   const { id } = useParams();
   const isNew = id === undefined;
+  usePageTitle(isNew ? "Admin: New product" : "Admin: Edit product");
   const navigate = useNavigate();
 
   const [form, setForm] = useState(EMPTY_FORM);

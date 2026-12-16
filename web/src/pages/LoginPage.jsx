@@ -7,8 +7,10 @@ import { useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
 import { useAuth } from "../context/AuthContext.jsx";
 import FormField from "../components/FormField.jsx";
+import { usePageTitle } from "../usePageTitle.js";
 
 export default function LoginPage() {
+  usePageTitle("Log in");
   const { login } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
@@ -92,7 +94,11 @@ export default function LoginPage() {
           instead also returns to the page the customer wanted. */}
       <p className="mt-6 text-center text-sm text-stone-600">
         New here?{" "}
-        <Link to="/register" state={location.state} className="text-rose-600 underline">
+        <Link
+          to="/register"
+          state={location.state}
+          className="text-rose-600 underline"
+        >
           Create an account
         </Link>
       </p>

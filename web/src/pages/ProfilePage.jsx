@@ -13,6 +13,7 @@ import EmailForm from "../components/EmailForm.jsx";
 import PasswordForm from "../components/PasswordForm.jsx";
 import FormMessage from "../components/FormMessage.jsx";
 import OrderHistory from "../components/OrderHistory.jsx";
+import { usePageTitle } from "../usePageTitle.js";
 
 // Phone and address are optional, so new accounts don't have them yet.
 function NotAdded() {
@@ -20,6 +21,7 @@ function NotAdded() {
 }
 
 export default function ProfilePage() {
+  usePageTitle("Your profile");
   const [profile, setProfile] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
