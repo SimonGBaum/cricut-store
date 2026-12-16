@@ -110,6 +110,7 @@ The code should be easy to read for someone still learning. When in doubt, choos
 | Database | SQLite through Prisma ORM | Single file, no server |
 | Dev server restarts (API) | `node --watch` | Built into Node, so no `nodemon` |
 | DB viewer | Prisma Studio (`npm run db:studio`) | Free GUI to see and edit data, handy for her |
+| Hosting | **Railway**, Hobby plan, decided in #58 | About $5/month. One volume (persistent disk) holds the SQLite file and `uploads/`. See section 14, Phase 7 |
 
 > **Note for Claude Code:** Prisma's setup steps changed in recent major versions (config file, where the generated client lives, SQLite driver adapters). Follow the **official Prisma SQLite quickstart for whatever version gets installed**, not older tutorials.
 
@@ -671,6 +672,18 @@ Details on how everything fits together: [`docs/SCAFFOLD-GUIDE.md`](docs/SCAFFOL
 - [ ] Change order status
 
 ### Phase 7: Polish & Launch
+
+> **Hosting decision (16DEC2026, #58): Railway, Hobby plan.**
+> - **Cost:** $5/month, which includes $5 of usage. Estimated usage is about $2: an idle server uses about 120 MB of RAM, plus a 1 GB volume. The budget ceiling is $10/month. An email alert at about $6 gets set up in #60.
+> - **Why Railway:** memory is billed by the minute, not capped at a plan size. In testing, processing one uploaded photo peaked near **570 MB**, more for iPhone HEIC files. That would crash a fixed 512 MB plan, and Render's next size up is $25. Railway also has built-in scheduled backups, a web dashboard, auto-deploys from GitHub, and HTTPS included.
+> - **Persistent disk:** one Railway volume holds the SQLite file and `api/uploads/`. Hobby volumes go up to 5 GB, and about 0.5 GB is expected for her ~200 photos.
+> - **Backups:** Railway's scheduled volume backups, **daily** (kept 6 days) and **monthly** (kept 89 days), plus a **monthly copy kept off Railway** (#61). Railway's own backups are deleted with the volume or the account.
+> - **Maintenance:** **weekly** at most: check the site loads and glance at Railway's usage page. **Monthly:** the off-Railway backup copy (#61).
+> - **Also considered:**
+>   - **Render:** $7.25, but its 512 MB plan is too small for photo uploads, and it keeps only 7 days of snapshots.
+>   - **Fly.io:** cheapest, but setup and restores happen on the command line.
+>   - **A plain VPS:** you'd handle OS updates and HTTPS yourself.
+
 - [ ] About page content (her story, photos, contact)
 - [ ] FAQ and policies page (custom-order returns, processing time, privacy)
 - [ ] Mobile nav menu
@@ -804,9 +817,9 @@ Answer these as they come up and move the answers into the relevant section.
 - [ ] Shop name, logo, and color scheme?
 - [x] Order requests or online payments at launch? **Order requests, decided in #36** (section 12)
 - [x] Shipping, local pickup, or both? **Both.** The customer picks at checkout, and shipping cost goes on her invoice (section 12)
-- [ ] Will she add products herself from day one, or is the seed file / Prisma Studio fine at first?
+- [x] Will she add products herself from day one, or is the seed file / Prisma Studio fine at first? **Herself, through the admin pages (#47, #87), after launch.** `seed.js` is development sample data only, and must never run on the live site (#5, #6)
 - [ ] Roughly how many products at launch?
 - [ ] Are most items personalized? (Affects how much Phase 4 personalization work matters)
 - [ ] Guest checkout, or require an account? *(Plan assumes account required; it's simpler to build)*
-- [ ] Hosting budget and preference? (Must support a persistent disk)
+- [x] Hosting budget and preference? (Must support a persistent disk) **Railway, about $5/month (budget up to $10), with low maintenance and monthly backups. Decided in #58** (section 14, Phase 7)
 - [ ] Does she already sell somewhere (Etsy, Facebook Marketplace) that the site should link to?
