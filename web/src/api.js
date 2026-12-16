@@ -31,3 +31,12 @@ export function apiSend(path, method, body) {
     body: JSON.stringify(body),
   });
 }
+
+// Sends files (#87). Put them in a FormData first, e.g.
+// formData.append("photos", file). There's no Content-Type header on
+// purpose: the browser sets multipart/form-data itself, along with the
+// marker that separates one file from the next.
+// Example: await apiUpload("/api/admin/photos", formData);
+export function apiUpload(path, formData) {
+  return request(path, { method: "POST", body: formData });
+}
