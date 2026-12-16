@@ -328,6 +328,7 @@ On small screens the nav collapses into a simple "Menu" toggle button (a `useSta
 | `/checkout` | CheckoutPage | **Yes** |
 | `/orders/:id` | OrderConfirmationPage | **Yes** |
 | `/about` | AboutPage: her story, process, contact | No |
+| `/faq` | FaqPage: FAQ & policies (ordering, payment, delivery, returns, privacy). Linked from the footer (#54) | No |
 | `*` | NotFoundPage | No |
 | `/admin/*` | (later) her product and order tools | **Admin only** |
 

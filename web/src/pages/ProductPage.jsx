@@ -93,7 +93,10 @@ export default function ProductPage() {
         {/* Every piece is made after the order comes in (#8). */}
         <p className="mt-4 rounded border border-stone-200 bg-stone-50 px-3 py-2 text-sm text-stone-600">
           <span className="font-medium text-stone-700">Made to order:</span>{" "}
-          {MADE_TO_ORDER_NOTE}
+          {MADE_TO_ORDER_NOTE}{" "}
+          <Link to="/faq" className="font-medium text-rose-600 underline">
+            How long does it take?
+          </Link>
         </p>
         {/* A <form>, so pressing Enter in the quantity box also adds.
             noValidate: we tidy the number ourselves (150 → 99) instead of
