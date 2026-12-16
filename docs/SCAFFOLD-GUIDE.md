@@ -52,6 +52,8 @@ Only one program runs:
 
 **Why this is the boring-is-best choice:** in both setups, the browser thinks the website and the API are **one site**. That means there's no CORS setup (CORS is a browser security rule for talking to *other* sites), and login cookies will just work in Phase 2. In production there's one app to deploy, not two.
 
+**Where it runs (#58):** on **Railway** (Hobby plan, about $5/month). The SQLite file and `api/uploads/` live on a Railway **volume**, a disk that survives restarts and redeploys. Railway takes scheduled daily and monthly volume backups, and a monthly copy is also kept off Railway (#61). Setup details come in #59 (settings) and #60 (deploy). The reasons for choosing Railway are in README section 14, Phase 7.
+
 ---
 
 ## 2. Root Files
