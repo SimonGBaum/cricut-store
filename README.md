@@ -73,6 +73,7 @@ The code should be easy to read for someone still learning. When in doubt, choos
 | web | `react`, `react-dom`, `react-router`, `vite`, `@vitejs/plugin-react`, `tailwindcss`, `@tailwindcss/vite` | UI, routing, build tool, styling |
 | api | `express`, `prisma`, `@prisma/client`, plus the SQLite driver adapter the current Prisma version requires, `dotenv` (only if Prisma's setup needs it) | Server, database |
 | api (later phases) | `bcryptjs`, `express-session`, `multer` | Password hashing, login sessions, image uploads (explained in section 17) |
+| api (added later) | `sharp`, `heic-convert` (#81); `yazl` (#61, approved 17DEC2026) | Photo processing (iPhone HEIC to WebP); writing the backup zip |
 
 ---
 
@@ -678,7 +679,7 @@ Details on how everything fits together: [`docs/SCAFFOLD-GUIDE.md`](docs/SCAFFOL
 > - **Why Railway:** memory is billed by the minute, not capped at a plan size. In testing, processing one uploaded photo peaked near **570 MB**, more for iPhone HEIC files. That would crash a fixed 512 MB plan, and Render's next size up is $25. Railway also has a web dashboard, auto-deploys from GitHub, and HTTPS included.
 > - **Persistent disk:** one Railway volume holds the SQLite file and `api/uploads/`. Hobby volumes go up to 5 GB, and about 0.5 GB is expected for her ~200 photos.
 > - **Backups (corrected 17DEC2026, #60):** Railway's scheduled volume backups turned out to be **Pro-only** ($20+/month). On Hobby, the volume's Backups tab can only view, restore or delete backups that already exist. Railway's docs listed the schedules without saying so. **Decision (option A):** stay on Hobby, and #61 builds an admin-only **"Download backup"** button (the database plus all photos in one file), saved **monthly** somewhere off Railway. Railway's own backups are deleted with the volume or the account.
-> - **Maintenance:** **weekly** at most: check the site loads and glance at Railway's usage page. **Monthly:** download a backup (#61), about 2 minutes.
+> - **Maintenance:** **weekly** at most: check the site loads and glance at Railway's usage page. **Monthly:** download a backup (#61, see "Backups" below), about 2 minutes.
 > - **Also considered:**
 >   - **Render:** $7.25, but its 512 MB plan is too small for photo uploads, and it keeps only 7 days of snapshots.
 >   - **Fly.io:** cheapest, but setup and restores happen on the command line.
@@ -724,6 +725,41 @@ Details on how everything fits together: [`docs/SCAFFOLD-GUIDE.md`](docs/SCAFFOL
 4. `exit` to leave.
 
 **Checked at launch:** pages and the API over HTTPS (http redirects to https); login with the `Secure` cookie; `make-admin`; a HEIC photo upload (under 10 seconds); and a redeploy, after which the photo and the login session were both still there.
+
+### Backups (#61)
+
+Railway's automatic backups are Pro-only, so the shop backs itself up with a button.
+
+**Monthly routine (about 2 minutes):**
+1. Log in as the admin, go to **Admin**, and click **Download backup**. You get one file, e.g. `shop-backup-2026-12-17.zip`, with the whole database (`shop.db`), every photo (`uploads/`), and `BACKUP-INFO.txt` (the date and how many accounts, products, orders and photos it holds).
+2. Move it **off this computer** into a cloud drive folder (Google Drive, OneDrive, …). Keep the **last 3 months** and delete older ones.
+3. Set a repeating calendar reminder, e.g. "Download shop backup", on the 1st of each month.
+
+**Keep backups private:** they contain customers' names, emails and addresses. Passwords are only stored hashed.
+
+**How it works:** `GET /api/admin/backup` (admins only: logged out gives 401, a customer gets 403). SQLite's `VACUUM INTO` makes a consistent copy of the database even while the site is in use. The zip is streamed straight to the browser, so a large backup never fills the server's memory.
+
+**Restoring a backup.** This replaces everything on the live site with the backup's contents. Anything newer than the backup is set aside, not deleted.
+
+1. **Unzip it** on your computer: right-click → **Extract All**, e.g. into `Downloads\shop-backup-2026-12-17\`. In WSL that folder is `/mnt/c/Users/simon/Downloads/shop-backup-2026-12-17/`.
+2. **Make an upload folder on the server:** `railway ssh -- mkdir -p /data/restore` (set up `railway` first as in "Running a command on the live server" above).
+3. **Upload the two items**, from inside the unzipped folder:
+   `scp -r shop.db uploads api-production-45a5c235.up.railway.app@ssh.railway.com:/data/restore/`
+   (The user name is the service's Railway address. Railway's SSH accepts `scp` with the same key.)
+4. **Swap them in.** Run `railway ssh`, then:
+   ```
+   cd /data
+   mv shop.db shop.db.before-restore
+   mv uploads uploads.before-restore
+   mv restore/shop.db shop.db
+   mv restore/uploads uploads
+   exit
+   ```
+5. **Redeploy:** Railway → api → Deployments → the top deployment's **⋯** → **Redeploy**. On start, `db:deploy` brings the restored database up to date if the code has newer migrations.
+6. **Check the site:** log in, and check products, orders and photos. Once it's right, delete the old copies:
+   `railway ssh -- rm -rf /data/shop.db.before-restore /data/uploads.before-restore /data/restore`
+
+The same file moves were rehearsed in #61 (backup → wipe → restore on a copy: every account, product, order and photo came back, and logins worked). The `scp` upload in step 3 follows Railway's SSH docs and hasn't been run against the live site yet.
 
 ---
 
