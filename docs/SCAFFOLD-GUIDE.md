@@ -52,7 +52,7 @@ Only one program runs:
 
 **Why this is the boring-is-best choice:** in both setups, the browser thinks the website and the API are **one site**. That means there's no CORS setup (CORS is a browser security rule for talking to *other* sites), and login cookies will just work in Phase 2. In production there's one app to deploy, not two.
 
-**Where it runs (#58):** on **Railway** (Hobby plan, about $5/month). The SQLite file and `api/uploads/` live on a Railway **volume**, a disk that survives restarts and redeploys. Railway takes scheduled daily and monthly volume backups, and a monthly copy is also kept off Railway (#61). Setup details come in #59 (settings) and #60 (deploy). The reasons for choosing Railway are in README section 14, Phase 7.
+**Where it runs (#58):** on **Railway** (Hobby plan, about $5/month). The SQLite file and `api/uploads/` live on a Railway **volume**, a disk that survives restarts and redeploys. Railway's automatic backups are Pro-only, so backups are a monthly **"Download backup"** from the admin pages, kept off Railway (#61). Settings are in #59, the deploy in #60. The live address, every Railway setting, and how to run a command on the live server are in README section 14, "The live site". The reasons for choosing Railway are in Phase 7 there.
 
 ---
 
@@ -116,7 +116,7 @@ These live at the top of the project.
 | `src/sessionStore.js` | `PrismaSessionStore`: tells `express-session` how to read, save, delete, and refresh sessions in the `Session` table, so a server restart doesn't log anyone out. Expired sessions are ignored, then deleted (on sight, and in a sweep once an hour). Plain Prisma, no extra package (README section 11). | Rarely. |
 | `src/generated/prisma/` | Code that `prisma generate` writes from the schema. Gitignored. | **Never**; it's rebuilt automatically. |
 | `prisma.config.js` | Tells the Prisma command-line tool where the schema, migrations, and seed script are, and loads `.env` to find `DATABASE_URL`. | Rarely. |
-| `.env.example` | A template for `.env`, committed to git. Its **Production** section (#59) lists the settings to enter on Railway's Variables page: `NODE_ENV`, `DATABASE_URL=file:/data/shop.db`, `UPLOADS_DIR=/data/uploads`, a random `SESSION_SECRET` (with the command that makes one), and `MALLOC_ARENA_MAX=2`. `PORT` is left out because Railway provides it. | When you add a new setting (also add it to your real `.env`). |
+| `.env.example` | A template for `.env`, committed to git. Its **Production** section (#59) lists the settings to enter on Railway's Variables page: `NODE_ENV`, `DATABASE_URL=file:/data/shop.db`, `UPLOADS_DIR=/data/uploads`, a random `SESSION_SECRET` (with the command that makes one), and `MALLOC_ARENA_MAX=2`. `PORT=8080` too (#60): the generated web address forwards to that port, so it's set rather than left for Railway to pick. | When you add a new setting (also add it to your real `.env`). |
 | `.env` | Your real local settings. **Not committed.** `DATABASE_URL` = where the database file is, `PORT` = 3001, `SESSION_SECRET` = signs the login cookie (the API won't start without it). | Locally, when a setting changes. |
 
 ### Why `server.js` and `app.js` are separate
@@ -487,6 +487,10 @@ This is how `isFeatured` was added in #9. Follow the same steps for any new fiel
 | **Missing `.env`** | `node: .env: not found` from `[api]`, or Prisma errors about `DATABASE_URL` | `cp api/.env.example api/.env` |
 | **Migration not run** | API error in terminal like `The table main.Product does not exist`; home page says "Couldn't load products" | `npm run db:migrate` (and `npm run db:seed` for sample data). |
 | **No products show, no error** | Empty grid | The database is empty. Run `npm run db:seed`. |
+| **Live site: a deploy fails** | Railway shows the deployment as Failed or Crashed. The old version keeps running if the health check failed. | api → Deployments → click the deployment → **Build Logs** (it didn't build) or **Deploy Logs** (it built, but didn't start). A missing variable shows up as e.g. "SESSION_SECRET is missing" or a Prisma error about `DATABASE_URL`. Check api → Variables against README section 14, "The live site". |
+| **Live site: can't save to `/data`** | Deploy Logs show `EACCES` or "permission denied" for `/data/...` | Add the variable `RAILWAY_RUN_UID=0`. Railway mounts volumes as root. It hasn't been needed so far. |
+| **`railway ssh`: `npm: command not found`** | In the server shell | Put Node on the PATH for that command: `PATH=/mise/installs/node/24.23.0/bin:$PATH npm run …` (README section 14, "The live site"). |
+| **`npm install -g` fails with EACCES** | `permission denied, mkdir '/usr/local/lib/node_modules/…'` | The global folder belongs to root. Run the tool through npx instead, e.g. `alias railway="npx @railway/cli"`. Avoid `sudo npm install -g`. |
 | **Images not showing** | Broken image icon | Check that the file is in `web/public/images/products/` and `imageUrl` starts with `/images/products/` (not `public/...`). File names are case-sensitive. |
 | **Can't find generated Prisma client** | `Cannot find module .../generated/prisma/client.ts` | Run `npm install` again (its postinstall step generates it), or run `cd api && npx prisma generate`. |
 | **Product page says "Request failed (500)" or the API is down** | Errors on every page | Look at the `[api]` lines in the terminal. The real error is printed there. |

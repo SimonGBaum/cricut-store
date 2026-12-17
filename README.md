@@ -110,7 +110,7 @@ The code should be easy to read for someone still learning. When in doubt, choos
 | Database | SQLite through Prisma ORM | Single file, no server |
 | Dev server restarts (API) | `node --watch` | Built into Node, so no `nodemon` |
 | DB viewer | Prisma Studio (`npm run db:studio`) | Free GUI to see and edit data, handy for her |
-| Hosting | **Railway**, Hobby plan, decided in #58 | About $5/month. One volume (persistent disk) holds the SQLite file and `uploads/`. See section 14, Phase 7 |
+| Hosting | **Railway**, Hobby plan, decided in #58, live since #60 | About $5/month. One volume (persistent disk) holds the SQLite file and `uploads/`. See section 14, Phase 7 and "The live site" |
 
 > **Note for Claude Code:** Prisma's setup steps changed in recent major versions (config file, where the generated client lives, SQLite driver adapters). Follow the **official Prisma SQLite quickstart for whatever version gets installed**, not older tutorials.
 
@@ -675,10 +675,10 @@ Details on how everything fits together: [`docs/SCAFFOLD-GUIDE.md`](docs/SCAFFOL
 
 > **Hosting decision (16DEC2026, #58): Railway, Hobby plan.**
 > - **Cost:** $5/month, which includes $5 of usage. Estimated usage is about $2: an idle server uses about 120 MB of RAM, plus a 1 GB volume. The budget ceiling is $10/month. An email alert at about $6 gets set up in #60.
-> - **Why Railway:** memory is billed by the minute, not capped at a plan size. In testing, processing one uploaded photo peaked near **570 MB**, more for iPhone HEIC files. That would crash a fixed 512 MB plan, and Render's next size up is $25. Railway also has built-in scheduled backups, a web dashboard, auto-deploys from GitHub, and HTTPS included.
+> - **Why Railway:** memory is billed by the minute, not capped at a plan size. In testing, processing one uploaded photo peaked near **570 MB**, more for iPhone HEIC files. That would crash a fixed 512 MB plan, and Render's next size up is $25. Railway also has a web dashboard, auto-deploys from GitHub, and HTTPS included.
 > - **Persistent disk:** one Railway volume holds the SQLite file and `api/uploads/`. Hobby volumes go up to 5 GB, and about 0.5 GB is expected for her ~200 photos.
-> - **Backups:** Railway's scheduled volume backups, **daily** (kept 6 days) and **monthly** (kept 89 days), plus a **monthly copy kept off Railway** (#61). Railway's own backups are deleted with the volume or the account.
-> - **Maintenance:** **weekly** at most: check the site loads and glance at Railway's usage page. **Monthly:** the off-Railway backup copy (#61).
+> - **Backups (corrected 17DEC2026, #60):** Railway's scheduled volume backups turned out to be **Pro-only** ($20+/month). On Hobby, the volume's Backups tab can only view, restore or delete backups that already exist. Railway's docs listed the schedules without saying so. **Decision (option A):** stay on Hobby, and #61 builds an admin-only **"Download backup"** button (the database plus all photos in one file), saved **monthly** somewhere off Railway. Railway's own backups are deleted with the volume or the account.
+> - **Maintenance:** **weekly** at most: check the site loads and glance at Railway's usage page. **Monthly:** download a backup (#61), about 2 minutes.
 > - **Also considered:**
 >   - **Render:** $7.25, but its 512 MB plan is too small for photo uploads, and it keeps only 7 days of snapshots.
 >   - **Fly.io:** cheapest, but setup and restores happen on the command line.
@@ -694,6 +694,36 @@ Details on how everything fits together: [`docs/SCAFFOLD-GUIDE.md`](docs/SCAFFOL
 - [ ] Deploy
 - [ ] Simple backup plan: copy the `.db` file and `uploads/` on a schedule
 - [ ] Custom domain
+
+### The live site (#60, deployed 17DEC2026)
+
+**Address:** https://api-production-45a5c235.up.railway.app (a free Railway address until the custom domain, #62). Railway project **genuine-illumination**, environment **production**, one service named **api**.
+
+**How deploys work:** merging a pull request into `main` makes Railway rebuild and restart the site automatically. A deploy runs `npm run build` (the website), then `npm start` (database migrations, then the server). The site is unavailable for about a minute while it restarts, because a service with a volume can't run two copies at once. If the new version fails its health check (`/api/health`), Railway keeps the old one running.
+
+**How it's set up** (in case it ever needs rebuilding):
+
+| Where in Railway | Setting |
+|---|---|
+| Canvas | **One** service, `api`. Railway's import split the repo into `web` and `api` services; `web` was deleted, because the API serves the website too. |
+| api → Settings → Source | **Root Directory:** empty (the whole repo, not `/api`) |
+| api → Settings → Build | **Custom Build Command:** `npm run build`. **Watch Paths:** empty, so any change redeploys. |
+| api → Settings → Deploy | **Custom Start Command:** `npm start`. **Healthcheck Path:** `/api/health` |
+| api → Settings → Networking | Generated domain, port **8080** |
+| api → Variables | `NODE_ENV=production`, `DATABASE_URL=file:/data/shop.db`, `UPLOADS_DIR=/data/uploads`, `SESSION_SECRET` (64 random characters, only in Railway), `MALLOC_ARENA_MAX=2`, `PORT=8080` |
+| api-volume | Mount path **`/data`**, **5 GB** (the Hobby maximum; it can grow but never shrink) |
+| Workspace → Usage → Usage limits | Compute **email alert $6**. No hard limit, so the shop is never shut off automatically. |
+| Plan | **Hobby**, $5/month |
+
+**Running a command on the live server** (e.g. making an admin):
+1. Railway's command-line tool, without installing it globally: `alias railway="npx @railway/cli"` (once per terminal window).
+2. One time only: `railway login --browserless`, then `railway link` (pick genuine-illumination → production → api). `railway ssh` needs an SSH key; make one with `ssh-keygen -t ed25519` (press Enter three times).
+3. `railway ssh` opens a shell on the server, in `/app`. **npm isn't on that shell's PATH**, so put it there for the command:
+   `PATH=/mise/installs/node/24.23.0/bin:$PATH npm run make-admin -- her@example.com`
+   If Node is updated later and that folder changes, find the new one with `ls /mise/installs/node`.
+4. `exit` to leave.
+
+**Checked at launch:** pages and the API over HTTPS (http redirects to https); login with the `Secure` cookie; `make-admin`; a HEIC photo upload (under 10 seconds); and a redeploy, after which the photo and the login session were both still there.
 
 ---
 
