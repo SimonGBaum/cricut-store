@@ -9,11 +9,13 @@
   "scripts": {
     "dev": "concurrently --names api,web --prefix-colors blue,magenta \"npm run dev --workspace api\" \"npm run dev --workspace web\"",
     "build": "npm run build --workspace web",
-    "start": "npm run start --workspace api",
+    "start": "npm run db:deploy && npm run start --workspace api",
     "db:migrate": "npm run db:migrate --workspace api",
     "db:seed": "npm run db:seed --workspace api",
     "db:studio": "npm run db:studio --workspace api",
-    "photos:import": "npm run photos:import --workspace api --"
+    "photos:import": "npm run photos:import --workspace api --",
+    "db:deploy": "npm run db:deploy --workspace api",
+    "make-admin": "npm run make-admin --workspace api --"
   },
   "devDependencies": {
     "concurrently": "^10.1.0"
