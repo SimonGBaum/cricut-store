@@ -52,6 +52,26 @@ export default function AdminHomePage() {
           </li>
         ))}
       </ul>
+
+      {/* Backups (#61). A plain link, not fetch(), so the browser shows its
+          own download progress. The server checks she's an admin. */}
+      <section className="mt-8 rounded-lg border border-stone-200 p-6">
+        <h2 className="text-xl font-semibold">Backups</h2>
+        <p className="mt-1 text-stone-600">
+          Once a month, download a backup and save it somewhere other than this
+          computer, like Google Drive or OneDrive. It has everything: products,
+          orders, accounts and photos.
+        </p>
+        <a
+          href="/api/admin/backup"
+          className="mt-4 inline-block rounded bg-rose-600 px-4 py-2 text-white hover:bg-rose-700"
+        >
+          Download backup
+        </a>
+        <p className="mt-2 text-sm text-stone-500">
+          With lots of photos it can take a minute. Keep the last 3 months.
+        </p>
+      </section>
     </div>
   );
 }
