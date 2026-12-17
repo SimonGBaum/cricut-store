@@ -420,8 +420,8 @@ Phase 0 only included **stubs** (an empty `AuthContext`, placeholder Login/Regis
 - CSRF is when another website tricks your browser into sending a request to our site with your login cookie. `sameSite: "lax"` stops the cookie from going along on cross-site POSTs. On top of that, our API only accepts JSON, and another site can't send JSON to us without a CORS "preflight" check, which we never allow. Together these are enough, so **no CSRF token library is needed**.
 
 **Production notes** (for Phase 7)
-- Set `SESSION_SECRET` to a long random string in the production `.env`.
-- If the host puts a proxy or HTTPS layer in front of the app (most do), add `app.set("trust proxy", 1)`. Without it, Express thinks the connection is plain HTTP and won't send `secure` cookies, so login silently fails.
+- ✅ Set `SESSION_SECRET` to a long random string in production. **Done in #59:** the API refuses to start in production with `change-me` or anything under 32 characters, and `.env.example` shows how to make one. On Railway it goes in the Variables page, never in git.
+- ✅ The host puts a proxy or HTTPS layer in front of the app (Railway does), so `app.set("trust proxy", 1)` is needed. Without it, Express thinks the connection is plain HTTP and won't send `secure` cookies, so login silently fails. **Done in #59**, production only.
 
 **Not yet**
 - "Forgot password" needs email sending, so it's a later feature. Until then, she can reset a password by hand in Prisma Studio.

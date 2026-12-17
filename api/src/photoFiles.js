@@ -7,7 +7,11 @@
 import { randomBytes } from "node:crypto";
 import path from "node:path";
 
-export const UPLOADS_DIR = path.resolve(import.meta.dirname, "../uploads");
+// On the live site, UPLOADS_DIR comes from a setting (#59), e.g. "/data/uploads"
+// on the Railway volume. Otherwise it's api/uploads, as in development.
+export const UPLOADS_DIR = process.env.UPLOADS_DIR
+  ? path.resolve(process.env.UPLOADS_DIR)
+  : path.resolve(import.meta.dirname, "../uploads");
 export const PHOTOS_DIR = path.join(UPLOADS_DIR, "photos");
 
 // Every new photo starts with this alt text. #87 adds a way to write a
