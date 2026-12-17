@@ -20,6 +20,14 @@ import { UPLOADS_DIR } from "./photoFiles.js";
 
 export const app = express();
 
+// Railway (like most hosts) sends visitors through an HTTPS proxy (#59).
+// Trusting that one proxy lets Express see the visitor's original https
+// request, so it sends the `secure` login cookie. Without it, logins
+// silently fail on the live site.
+if (process.env.NODE_ENV === "production") {
+  app.set("trust proxy", 1);
+}
+
 // Turns JSON request bodies into `req.body` objects.
 app.use(express.json());
 
@@ -56,6 +64,19 @@ if (!process.env.SESSION_SECRET) {
     "SESSION_SECRET is missing. Copy it from .env.example into .env",
   );
 }
+// On the live site (#59), "change-me" or a short secret could be guessed.
+// Make a good one with:
+//   node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
+if (
+  process.env.NODE_ENV === "production" &&
+  (process.env.SESSION_SECRET === "change-me" ||
+    process.env.SESSION_SECRET.length < 32)
+) {
+  throw new Error(
+    "SESSION_SECRET is too weak for production. Use 32 or more random characters (see .env.example).",
+  );
+}
+
 app.use(
   session({
     // Signs the cookie so it can't be tampered with.
