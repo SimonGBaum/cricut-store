@@ -126,7 +126,8 @@ cricut-shop/
 ├── .nvmrc                    # Node version
 ├── README.md
 ├── docs/
-│   └── SCAFFOLD-GUIDE.md     # plain-English walkthrough of the scaffold (written by Claude Code)
+│   ├── SCAFFOLD-GUIDE.md     # plain-English walkthrough of the scaffold (written by Claude Code)
+│   └── ADMIN-GUIDE.md        # step-by-step guide for the shop owner: photos, products, orders, backups
 │
 ├── api/                      # Express + Prisma + SQLite
 │   ├── package.json
@@ -699,6 +700,8 @@ Details on how everything fits together: [`docs/SCAFFOLD-GUIDE.md`](docs/SCAFFOL
 ### The live site (#60, deployed 17DEC2026)
 
 **Address:** https://api-production-45a5c235.up.railway.app (a free Railway address until the custom domain, #62). Railway project **genuine-illumination**, environment **production**, one service named **api**.
+
+**For the shop owner:** how to use the admin pages day to day (photos, products, orders, backups) is in [`docs/ADMIN-GUIDE.md`](docs/ADMIN-GUIDE.md).
 
 **How deploys work:** merging a pull request into `main` makes Railway rebuild and restart the site automatically. A deploy runs `npm run build` (the website), then `npm start` (database migrations, then the server). The site is unavailable for about a minute while it restarts, because a service with a volume can't run two copies at once. If the new version fails its health check (`/api/health`), Railway keeps the old one running.
 

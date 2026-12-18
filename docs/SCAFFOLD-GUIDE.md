@@ -464,7 +464,7 @@ This is how `isFeatured` was added in #9. Follow the same steps for any new fiel
 
 ### Add a product
 
-- **Admin form (#48, easiest):** log in as an admin, go to **Admin → Products → Add product**, fill in the form (price in dollars) and Save. It starts with the "Photo coming soon" picture until you pick a library photo. **Edit** on any row opens the same form.
+- **Admin form (#48, easiest):** log in as an admin, go to **Admin → Products → Add product**, fill in the form (price in dollars) and Save. It starts with the "Photo coming soon" picture until you pick a library photo. **Edit** on any row opens the same form. The shop owner's step-by-step version of this, and of every other admin page, is [`docs/ADMIN-GUIDE.md`](ADMIN-GUIDE.md).
 - **Quick:** `npm run db:studio` → Product → Add record. Fill in every field (price in cents!) and save.
 - **Permanent sample data:** add an object to the `products` array in `api/prisma/seed.js` and run `npm run db:seed` (this resets all products).
 - **From the shop owner:** she fills in `docs/product-content-sheet.xlsx` (#88), one row per product, with the columns Name, Description, Price (dollars), Category, Personalization? (y/n), Photo ID, and Featured? (y/n). The light yellow cells are hers to edit, and the dropdowns keep y/n and categories consistent. To copy a row into `seed.js`: `priceCents` = Price × 100, `allowsPersonalization` and `isFeatured` = (y → `true`), and `photoId` = Photo ID once the gallery (#85) exists. Then reseed.
